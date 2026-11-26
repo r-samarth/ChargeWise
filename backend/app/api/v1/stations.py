@@ -15,18 +15,20 @@ def list_stations(
     q: str | None = Query(default=None),
     city: str | None = Query(default=None),
     district: str | None = Query(default=None),
+    state: str | None = Query(default=None),
     operator: str | None = Query(default=None),
     connector_type: str | None = Query(default=None),
     min_power_kw: float | None = Query(default=None, ge=0),
     verification_status: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=25, ge=1, le=250),
+    page_size: int = Query(default=25, ge=1, le=500),
     db: Session = Depends(get_db),
 ) -> StationListOut:
     return StationService(db).list_stations(
         q=q,
         city=city,
         district=district,
+        state=state,
         operator_slug=operator,
         connector_type=connector_type,
         min_power_kw=min_power_kw,
@@ -34,6 +36,11 @@ def list_stations(
         page=page,
         page_size=page_size,
     )
+
+
+@router.get("/stations/regions")
+def station_regions(db: Session = Depends(get_db)) -> dict:
+    return StationService(db).list_regions()
 
 
 @router.get("/stations/nearby", response_model=list[StationOut])

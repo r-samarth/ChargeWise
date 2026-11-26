@@ -45,6 +45,7 @@ export function AdminDashboardPage() {
   const [stAddress, setStAddress] = useState("");
   const [stCity, setStCity] = useState("Mysuru");
   const [stDistrict, setStDistrict] = useState("Mysuru");
+  const [stState, setStState] = useState("Karnataka");
   const [stLat, setStLat] = useState("12.305");
   const [stLon, setStLon] = useState("76.655");
   const [stPower, setStPower] = useState("60");
@@ -93,6 +94,7 @@ export function AdminDashboardPage() {
           address: stAddress,
           city: stCity,
           district: stDistrict,
+          state: stState,
           latitude: Number(stLat),
           longitude: Number(stLon),
           charging_type: "DC_FAST",
@@ -247,7 +249,32 @@ export function AdminDashboardPage() {
           </div>
 
           {overview && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              {overview.stations_by_state && overview.stations_by_state.length > 0 && (
+                <div className="cw-card p-5">
+                  <h2 className="text-[16px] font-bold text-[#0F172A] mb-3">
+                    Stations by State (South India)
+                  </h2>
+                  <div style={{ width: "100%", height: 280 }}>
+                    <ResponsiveContainer>
+                      <BarChart data={overview.stations_by_state}>
+                        <CartesianGrid stroke="rgba(148, 163, 184, 0.25)" strokeDasharray="3 3" />
+                        <XAxis dataKey="state" tick={{ fontSize: 10, fill: "#475569" }} />
+                        <YAxis tick={{ fontSize: 11, fill: "#475569" }} />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "rgba(255,255,255,0.94)",
+                            borderColor: "rgba(191,219,254,0.85)",
+                            borderRadius: "14px",
+                            fontSize: "13px",
+                          }}
+                        />
+                        <Bar dataKey="count" fill="#1D4ED8" radius={[8, 8, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )}
               <div className="cw-card p-5">
                 <h2 className="text-[16px] font-bold text-[#0F172A] mb-3">
                   Stations by District (Live PostgreSQL)
@@ -340,6 +367,19 @@ export function AdminDashboardPage() {
                 value={stDistrict}
                 onChange={(e) => setStDistrict(e.target.value)}
               />
+              <select
+                aria-label="Station state"
+                className="cw-input"
+                value={stState}
+                onChange={(e) => setStState(e.target.value)}
+              >
+                <option value="Karnataka">Karnataka</option>
+                <option value="Tamil Nadu">Tamil Nadu</option>
+                <option value="Kerala">Kerala</option>
+                <option value="Andhra Pradesh">Andhra Pradesh</option>
+                <option value="Telangana">Telangana</option>
+                <option value="Puducherry">Puducherry</option>
+              </select>
               <div className="grid grid-cols-3 gap-2">
                 <input className="cw-input cw-num" placeholder="Lat" value={stLat} onChange={(e) => setStLat(e.target.value)} />
                 <input className="cw-input cw-num" placeholder="Lon" value={stLon} onChange={(e) => setStLon(e.target.value)} />
@@ -366,7 +406,7 @@ export function AdminDashboardPage() {
                 <div className="space-y-0.5">
                   <p className="text-[14.5px] font-semibold text-[#0F172A]">{s.name}</p>
                   <p className="text-[12.5px] text-[#475569]">
-                    {s.city} · Status: {s.verification_status}
+                    {s.city}, {s.state} · Status: {s.verification_status}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2 shrink-0">
@@ -397,7 +437,7 @@ export function AdminDashboardPage() {
         <div className="cw-card p-6 space-y-4">
           <h2 className="text-[18px] font-bold text-[#0F172A]">CSV Bulk Import with Deduplication</h2>
           <p className="text-[14px] text-[#475569]">
-            Required headers: <code>name,address,city,district,latitude,longitude</code> (optional: <code>operator,connector_type,power_kw,source_id</code>).
+            Required headers: <code>name,address,city,district,latitude,longitude</code> (optional: <code>state,operator,connector_type,power_kw,source_id</code>).
           </p>
           <input
             type="file"

@@ -8,10 +8,11 @@ import type { StationList } from "../types/api";
 export function LandingPage() {
   const { data: stationData } = useQuery({
     queryKey: ["landing-stations"],
-    queryFn: () => apiRequest<StationList>("/stations?page_size=60"),
+    queryFn: () => apiRequest<StationList>("/stations?page_size=320"),
   });
 
   const stations = stationData?.items || [];
+  const totalStations = stationData?.total ?? stations.length;
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-12 sm:space-y-16">
@@ -19,23 +20,23 @@ export function LandingPage() {
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-6 space-y-5">
           <span className="cw-pill cw-pill-accent">
-            Karnataka EV Intelligence · Mysuru → Mangaluru Corridor
+            South India EV Intelligence · KA · TN · KL · AP · TS · PY
           </span>
           <h1 className="text-[36px] sm:text-[50px] font-bold tracking-[-0.03em] text-[#0F172A] leading-[1.08]">
-            Plan EV journeys across Karnataka with verified charging trust.
+            Plan EV journeys across South India with verified charging trust.
           </h1>
           <p className="text-[16px] leading-[1.6] text-[#334155] max-w-[540px]">
             ChargeWise replaces range anxiety and unverified maps with connector-aware routing,
-            Western Ghats elevation energy math, family-friendly stop amenities, and transparent station provenance.
+            Western &amp; Eastern Ghats elevation energy math, family-friendly stop amenities, and transparent station provenance across all southern states.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link to="/plan" className="cw-btn-primary">
-              <span>Plan Mysuru → Mangaluru</span>
+              <span>Plan South India Route</span>
               <ArrowRight size={16} aria-hidden="true" />
             </Link>
             <Link to="/stations" className="cw-btn-secondary">
               <Compass size={16} aria-hidden="true" />
-              <span>Explore Karnataka Stations</span>
+              <span>Explore South India Stations</span>
             </Link>
           </div>
           <div className="cw-card-muted px-4 py-3 text-[13px] text-[#475569] leading-relaxed">
@@ -47,17 +48,17 @@ export function LandingPage() {
           <div className="flex items-center justify-between gap-3 px-1">
             <div className="space-y-0.5">
               <p className="text-[14px] font-semibold text-[#0F172A]">
-                Live Karnataka Station Map
+                Live South India Station Map
               </p>
               <p className="text-[12px] text-[#64748B] cw-num">
-                Showing {stations.length} mapped stations across Mysuru, Kodagu, Dakshina Kannada & Bengaluru
+                Showing {stations.length} of {totalStations} mapped stations across Karnataka, Tamil Nadu, Kerala, AP, Telangana &amp; Puducherry
               </p>
             </div>
             <Link to="/stations" className="cw-pill cw-pill-accent hover:opacity-90 transition-opacity">
               Full Explorer
             </Link>
           </div>
-          <StationMap stations={stations} center={[12.58, 75.85]} zoom={8} height="350px" />
+          <StationMap stations={stations} center={[13.2, 78.2]} zoom={6} height="350px" />
         </div>
       </section>
 
@@ -100,15 +101,15 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Demonstration Corridor */}
+      {/* Signature Corridors */}
       <section className="cw-card-highlight p-6 sm:p-9 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-        <div className="space-y-2 max-w-[700px]">
-          <span className="cw-eyebrow">Primary Demonstration Route</span>
+        <div className="space-y-2 max-w-[740px]">
+          <span className="cw-eyebrow">Interstate Highway Corridors Covered</span>
           <h2 className="text-[24px] sm:text-[28px] font-bold text-[#0F172A] leading-tight">
-            Mysuru → Kushalnagar → Madikeri → Puttur → Mangaluru
+            NH-44 · NH-48 · NH-16 · NH-65 · NH-66 · NH-544 · NH-275 · Ooty &amp; Munnar Ghats
           </h2>
           <p className="text-[15px] text-[#334155] leading-relaxed">
-            255 km via NH-275 with verified Tata Power & Zeon DC fast chargers at Bannikuppe, Kushalnagar, Madikeri, and Puttur.
+            Seamless corridor planning connecting Bengaluru, Chennai, Hyderabad, Kochi, Mysuru, Mangaluru, Thiruvananthapuram, Coimbatore, Madurai, Tirupati, Vijayawada, Visakhapatnam &amp; Puducherry across 28+ Indian EV operators.
           </p>
         </div>
         <Link to="/register" className="cw-btn-primary shrink-0">

@@ -1,13 +1,26 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowRight, Sliders } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { StatusAlert } from "../components/StatusAlert";
 import { Vehicle3DThumbnail } from "../components/Vehicle3DModel";
-import { KARNATAKA_PLACES } from "../constants/karnatakaPlaces";
+import {
+  POPULAR_SOUTH_INDIA_CORRIDORS,
+  SOUTH_INDIA_PLACES,
+  type SouthIndiaPlace,
+} from "../constants/southIndiaPlaces";
 import { apiRequest } from "../lib/api";
 import { useTripStore } from "../store/tripStore";
 import type { TripPlanResponse, Vehicle } from "../types/api";
+
+const STATE_ORDER = [
+  "Karnataka",
+  "Tamil Nadu",
+  "Kerala",
+  "Andhra Pradesh",
+  "Telangana",
+  "Puducherry",
+] as const;
 
 const AMENITY_CHOICES = [
   { id: "restaurant", label: "Restaurants" },
@@ -57,8 +70,17 @@ export function TripPlannerPage() {
     }
   }, [vehicles, params, vehicleId]);
 
+  const placesByState = useMemo(() => {
+    const map: Record<string, SouthIndiaPlace[]> = {};
+    for (const p of SOUTH_INDIA_PLACES) {
+      map[p.state] = map[p.state] || [];
+      map[p.state].push(p);
+    }
+    return map;
+  }, []);
+
   const handlePlaceChange = (kind: "origin" | "dest", name: string) => {
-    const found = KARNATAKA_PLACES.find((p) => p.name === name);
+    const found = SOUTH_INDIA_PLACES.find((p) => p.name === name);
     if (kind === "origin") {
       setOriginPlace(name);
       if (found) {
@@ -72,6 +94,11 @@ export function TripPlannerPage() {
         setDestLon(found.lon);
       }
     }
+  };
+
+  const applyPreset = (originName: string, destName: string) => {
+    handlePlaceChange("origin", originName);
+    handlePlaceChange("dest", destName);
   };
 
   const toggleAmenity = (id: string) => {
@@ -134,12 +161,12 @@ export function TripPlannerPage() {
   return (
     <div className="max-w-[980px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
       <div className="space-y-1.5">
-        <span className="cw-pill cw-pill-accent">Deterministic Karnataka Optimizer</span>
+        <span className="cw-pill cw-pill-accent">Deterministic South India Optimizer</span>
         <h1 className="text-[28px] sm:text-[34px] font-bold text-[#0F172A] leading-tight">
           Smart EV Trip Planner
         </h1>
         <p className="text-[15px] text-[#475569]">
-          Plans connector-compatible routes with Western Ghats elevation adjustments and family-friendly charging stops.
+          Plans connector-compatible routes across South India with Western &amp; Eastern Ghats elevation adjustments and family-friendly charging stops.
         </p>
       </div>
 
@@ -198,11 +225,39 @@ export function TripPlannerPage() {
           )}
         </div>
 
+        {/* Quick South India Corridor Presets */}
+        <div className="space-y-2">
+          <span className="block text-[12.5px] font-semibold text-[#475569]">
+            Popular South India EV Corridors
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {POPULAR_SOUTH_INDIA_CORRIDORS.map((c) => {
+              const active = originPlace === c.origin && destPlace === c.destination;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => applyPreset(c.origin, c.destination)}
+                  className={
+                    active
+                      ? "cw-btn-primary !py-1.5 !px-3 !text-[12.5px]"
+                      : "cw-btn-secondary !py-1.5 !px-3 !text-[12.5px]"
+                  }
+                  title={c.corridorTag}
+                >
+                  <span>{c.label}</span>
+                  <span className="ml-1.5 opacity-75 text-[11px]">{c.corridorTag.split("·")[0].trim()}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Route Endpoints */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="originPlace" className="block text-[13px] font-semibold text-[#1E293B] mb-1.5">
-              Origin (Karnataka)
+              Origin (South India)
             </label>
             <select
               id="originPlace"
@@ -210,17 +265,21 @@ export function TripPlannerPage() {
               value={originPlace}
               onChange={(e) => handlePlaceChange("origin", e.target.value)}
             >
-              {KARNATAKA_PLACES.map((p) => (
-                <option key={p.name} value={p.name}>
-                  {p.name} ({p.district})
-                </option>
+              {STATE_ORDER.map((st) => (
+                <optgroup key={st} label={st}>
+                  {(placesByState[st] || []).map((p) => (
+                    <option key={`${st}-${p.name}`} value={p.name}>
+                      {p.name} ({p.district})
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>
 
           <div>
             <label htmlFor="destPlace" className="block text-[13px] font-semibold text-[#1E293B] mb-1.5">
-              Destination (Karnataka)
+              Destination (South India)
             </label>
             <select
               id="destPlace"
@@ -228,10 +287,14 @@ export function TripPlannerPage() {
               value={destPlace}
               onChange={(e) => handlePlaceChange("dest", e.target.value)}
             >
-              {KARNATAKA_PLACES.map((p) => (
-                <option key={p.name} value={p.name}>
-                  {p.name} ({p.district})
-                </option>
+              {STATE_ORDER.map((st) => (
+                <optgroup key={st} label={st}>
+                  {(placesByState[st] || []).map((p) => (
+                    <option key={`${st}-${p.name}`} value={p.name}>
+                      {p.name} ({p.district})
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>
@@ -382,6 +445,8 @@ export function TripPlannerPage() {
               <option value="1">Up to 1 stop</option>
               <option value="2">Up to 2 stops</option>
               <option value="3">Up to 3 stops</option>
+              <option value="4">Up to 4 stops</option>
+              <option value="6">Up to 6 stops (interstate)</option>
             </select>
           </div>
         </div>

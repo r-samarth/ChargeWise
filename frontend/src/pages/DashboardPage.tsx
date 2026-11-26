@@ -48,7 +48,7 @@ export function DashboardPage() {
             Welcome back, {profile?.display_name || firebaseUser?.email?.split("@")[0] || "Driver"}
           </h1>
           <p className="text-[15px] text-[#475569]">
-            Manage your electric vehicles, plan Karnataka highway trips, and check verified corridor stops.
+            Manage your electric vehicles, plan South India highway trips, and check verified corridor stops.
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5 shrink-0">
@@ -103,7 +103,7 @@ export function DashboardPage() {
 
         <div className="cw-card p-5 flex items-start justify-between gap-3">
           <div>
-            <p className="text-[12.5px] font-medium text-[#64748B]">Active Karnataka Stations</p>
+            <p className="text-[12.5px] font-medium text-[#64748B]">Active South India Stations</p>
             <p className="text-[30px] font-bold text-[#0F172A] mt-1 cw-num">
               {overview ? overview.total_stations : "…"}
             </p>

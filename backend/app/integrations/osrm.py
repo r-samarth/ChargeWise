@@ -76,7 +76,7 @@ async def fetch_driving_route(
     dense_coords.append(waypoints[-1])
 
     road_km = round(straight_km * 1.28, 2)
-    # 52 km/h realistic average Karnataka highway/ghat speed
+    # 52 km/h realistic average South India highway/ghat speed
     dur_min = max(5, int(round((road_km / 52.0) * 60.0)))
     return RouteGeometryResult(
         distance_km=road_km,

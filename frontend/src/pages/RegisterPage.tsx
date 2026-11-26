@@ -67,7 +67,7 @@ export function RegisterPage() {
             Create your ChargeWise account
           </h1>
           <p className="text-[13.5px] text-[#475569]">
-            Secured by Firebase Authentication. Save EVs and plan Karnataka journeys.
+            Secured by Firebase Authentication. Save EVs and plan South India journeys.
           </p>
         </div>
 

@@ -95,7 +95,7 @@ class TripService:
         limitations = list(opt.limitations)
         if final_route.routing_source != "osrm_live":
             limitations.append(
-                "External OSRM routing was unavailable; route distance and polyline use deterministic Karnataka corridor estimation."
+                "External OSRM routing was unavailable; route distance and polyline use deterministic South India corridor estimation."
             )
 
         # Build SOC progression chart points

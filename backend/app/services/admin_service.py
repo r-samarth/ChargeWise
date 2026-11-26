@@ -36,6 +36,7 @@ from app.schemas.station import (
 )
 from app.services.deduplication import evaluate_deduplication, normalize_operator_name
 from app.utils.geo import wkt_point
+from app.utils.south_india_geo import infer_south_india_location
 
 
 class AdminService:
@@ -244,8 +245,8 @@ class AdminService:
                 state = (row.get("state") or "Karnataka").strip() or "Karnataka"
                 lat = float(row["latitude"])
                 lon = float(row["longitude"])
-                if not name or not city or not (11.0 <= lat <= 19.0 and 73.5 <= lon <= 79.0):
-                    raise ValueError("Invalid name/city or coordinates outside Karnataka bounds.")
+                if not name or not city or not (7.5 <= lat <= 20.5 and 73.5 <= lon <= 85.5):
+                    raise ValueError("Invalid name/city or coordinates outside South India bounds.")
 
                 src_id = (row.get("source_id") or f"{name.lower()}_{lat:.5f}_{lon:.5f}").strip()
                 existing_src = self.repo.get_source_record(source_name, src_id)
@@ -419,12 +420,15 @@ class AdminService:
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail="Source record missing coordinates.",
                 )
+            inf_city, inf_district, inf_state = infer_south_india_location(
+                rec.raw_latitude, rec.raw_longitude
+            )
             station = ChargingStation(
                 name=rec.raw_name or "Imported Station",
-                address=rec.raw_address or "Karnataka",
-                city="Bengaluru",
-                district="Bengaluru Urban",
-                state="Karnataka",
+                address=rec.raw_address or f"{inf_city}, {inf_state}",
+                city=inf_city,
+                district=inf_district,
+                state=inf_state,
                 latitude=rec.raw_latitude,
                 longitude=rec.raw_longitude,
                 location=wkt_point(rec.raw_latitude, rec.raw_longitude),

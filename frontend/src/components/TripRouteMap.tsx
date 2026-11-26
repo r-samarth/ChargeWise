@@ -1,13 +1,24 @@
 import L from "leaflet";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   MapContainer,
   Marker,
   Polyline,
   Popup,
   TileLayer,
+  useMap,
 } from "react-leaflet";
 import type { TripPlanResponse } from "../types/api";
+
+function FitRouteBounds({ coords }: { coords: [number, number][] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (coords.length >= 2) {
+      map.fitBounds(L.latLngBounds(coords), { padding: [36, 36] });
+    }
+  }, [map, coords]);
+  return null;
+}
 
 function makePin(text: string, dark = true) {
   return L.divIcon({
@@ -57,6 +68,7 @@ export function TripRouteMap({
             "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           }
         />
+        <FitRouteBounds coords={polylineCoords} />
         <Polyline
           positions={polylineCoords}
           pathOptions={{ color: "#2563EB", weight: 5, opacity: 0.92 }}

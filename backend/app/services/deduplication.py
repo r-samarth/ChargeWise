@@ -51,6 +51,28 @@ def normalize_operator_name(value: str | None) -> str:
         return "iocl"
     if "sunfuel" in txt or "sun fuel" in txt:
         return "sunfuel"
+    if "go ec" in txt or "goec" in txt or "go-ec" in txt:
+        return "go-ec"
+    if "chargemod" in txt or "charge mod" in txt:
+        return "chargemod"
+    if "kseb" in txt or "kerala state electricity" in txt:
+        return "kseb"
+    if "tgredco" in txt or "tsredco" in txt or "telangana renewable" in txt:
+        return "tgredco"
+    if "nredcap" in txt or "ap renewable" in txt:
+        return "nredcap"
+    if "plugzmart" in txt or "plugz mart" in txt:
+        return "plugzmart"
+    if "tucker" in txt:
+        return "tucker"
+    if "thunderplus" in txt or "thunder plus" in txt:
+        return "thunderplus"
+    if "bolt.earth" in txt or "bolt earth" in txt or "boltearth" in txt:
+        return "bolt-earth"
+    if "voltran" in txt:
+        return "voltran"
+    if "oneplug" in txt or "one plug" in txt:
+        return "oneplug"
     return _normalize_text(value)
 
 

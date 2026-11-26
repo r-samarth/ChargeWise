@@ -66,7 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Zap size={16} aria-hidden="true" />
               </span>
               <span>ChargeWise</span>
-              <span className="hidden sm:inline-flex cw-pill cw-pill-accent">Karnataka</span>
+              <span className="hidden sm:inline-flex cw-pill cw-pill-accent">South India</span>
             </Link>
 
             <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1.5">
@@ -202,7 +202,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[13px] text-[#475569]">
           <div className="space-y-1">
             <p className="font-semibold text-[#0F172A]">
-              ChargeWise — Karnataka EV Charging Intelligence
+              ChargeWise — South India EV Charging Intelligence
             </p>
             <p className="text-[#64748B]">
               Verified station provenance & deterministic trip planning. Live charger occupancy is never fabricated.

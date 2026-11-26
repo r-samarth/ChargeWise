@@ -1,14 +1,23 @@
 import L from "leaflet";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   MapContainer,
   Marker,
   Popup,
   TileLayer,
+  useMap,
 } from "react-leaflet";
 import { Link } from "react-router-dom";
 import type { Station } from "../types/api";
 import { VerificationBadge } from "./VerificationBadge";
+
+function MapViewUpdater({ center, zoom }: { center: [number, number]; zoom: number }) {
+  const map = useMap();
+  useEffect(() => {
+    map.setView(center, zoom, { animate: true });
+  }, [map, center[0], center[1], zoom]);
+  return null;
+}
 
 function makeStationIcon(verified: boolean, label?: string) {
   const bg = verified
@@ -38,8 +47,8 @@ function makeClusterIcon(count: number) {
 
 export function StationMap({
   stations,
-  center = [12.97, 76.2],
-  zoom = 7,
+  center = [13.2, 78.2],
+  zoom = 6,
   height = "460px",
   clusterThreshold = 45,
 }: {
@@ -94,6 +103,7 @@ export function StationMap({
             "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           }
         />
+        <MapViewUpdater center={center} zoom={zoom} />
         {displayItems.map((item, idx) => {
           if (item.type === "cluster") {
             return (
@@ -144,7 +154,7 @@ export function StationMap({
                 <div className="text-[13px] min-w-[200px] space-y-[6px]">
                   <p className="font-semibold text-[#121317] m-0">{s.name}</p>
                   <p className="text-[#45474D] m-0">
-                    {s.operator?.name || "Independent"} · {s.city}
+                    {s.operator?.name || "Independent"} · {s.city}, {s.state}
                   </p>
                   <VerificationBadge status={s.verification_status} />
                   <div className="pt-[4px]">

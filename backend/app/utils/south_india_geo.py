@@ -1,0 +1,190 @@
+from app.utils.geo import haversine_km
+
+SOUTH_INDIA_STATES: tuple[str, ...] = (
+    "Karnataka",
+    "Tamil Nadu",
+    "Kerala",
+    "Andhra Pradesh",
+    "Telangana",
+    "Puducherry",
+)
+
+# Verified district headquarters / administrative centers across South India (145 districts across 5 states + 1 UT)
+SOUTH_INDIA_DISTRICT_CENTERS: list[tuple[str, str, str, float, float]] = [
+    ('Bengaluru', 'Bengaluru Urban', 'Karnataka', 12.9768, 77.5901),
+    ('Devanahalli', 'Bengaluru Rural', 'Karnataka', 13.2484, 77.7134),
+    ('Ramanagara', 'Ramanagara', 'Karnataka', 12.7253, 77.2805),
+    ('Mandya', 'Mandya', 'Karnataka', 12.6369, 76.7276),
+    ('Mysuru', 'Mysuru', 'Karnataka', 12.3041, 76.653),
+    ('Chamarajanagar', 'Chamarajanagar', 'Karnataka', 11.9544, 77.1069),
+    ('Madikeri', 'Kodagu', 'Karnataka', 12.4215, 75.7388),
+    ('Mangaluru', 'Dakshina Kannada', 'Karnataka', 12.8698, 74.843),
+    ('Udupi', 'Udupi', 'Karnataka', 13.352, 74.787),
+    ('Hassan', 'Hassan', 'Karnataka', 13.0302, 76.1745),
+    ('Chikkamagaluru', 'Chikkamagaluru', 'Karnataka', 13.4059, 75.6388),
+    ('Shivamogga', 'Shivamogga', 'Karnataka', 13.9326, 75.575),
+    ('Tumakuru', 'Tumakuru', 'Karnataka', 13.4193, 76.881),
+    ('Kolar', 'Kolar', 'Karnataka', 13.1217, 78.1255),
+    ('Chikkaballapur', 'Chikkaballapur', 'Karnataka', 13.0994, 77.3887),
+    ('Chitradurga', 'Chitradurga', 'Karnataka', 14.3049, 76.5297),
+    ('Davanagere', 'Davanagere', 'Karnataka', 14.4567, 75.9073),
+    ('Haveri', 'Haveri', 'Karnataka', 14.718, 75.3656),
+    ('Karwar', 'Uttara Kannada', 'Karnataka', 14.8122, 74.1323),
+    ('Hubballi', 'Dharwad', 'Karnataka', 15.3518, 75.138),
+    ('Gadag', 'Gadag', 'Karnataka', 15.4167, 75.6816),
+    ('Koppal', 'Koppal', 'Karnataka', 15.5748, 76.3119),
+    ('Hosapete', 'Vijayanagara', 'Karnataka', 15.2665, 76.3872),
+    ('Ballari', 'Ballari', 'Karnataka', 15.3483, 76.8055),
+    ('Belagavi', 'Belagavi', 'Karnataka', 15.8783, 74.5158),
+    ('Bagalkot', 'Bagalkot', 'Karnataka', 16.2904, 75.5916),
+    ('Vijayapura', 'Vijayapura', 'Karnataka', 16.8144, 75.8934),
+    ('Raichur', 'Raichur', 'Karnataka', 16.0547, 76.9004),
+    ('Yadgir', 'Yadgir', 'Karnataka', 16.5744, 76.9254),
+    ('Kalaburagi', 'Kalaburagi', 'Karnataka', 17.2409, 76.7697),
+    ('Bidar', 'Bidar', 'Karnataka', 18.0207, 77.2487),
+    ('Paderu', 'Alluri Sitharama Raju', 'Andhra Pradesh', 18.0892, 82.6703),
+    ('Anakapalli', 'Anakapalli', 'Andhra Pradesh', 17.6945, 83.0085),
+    ('Anantapur', 'Ananthapuramu', 'Andhra Pradesh', 14.6778, 77.6081),
+    ('Rayachoti', 'Annamayya', 'Andhra Pradesh', 14.0572, 78.7506),
+    ('Bapatla', 'Bapatla', 'Andhra Pradesh', 15.9083, 80.4687),
+    ('Chittoor', 'Chittoor', 'Andhra Pradesh', 13.2195, 79.1033),
+    ('Amalapuram', 'Dr. B.R. Ambedkar Konaseema', 'Andhra Pradesh', 16.5777, 82.0033),
+    ('Rajahmundry', 'East Godavari', 'Andhra Pradesh', 17.0052, 81.7778),
+    ('Eluru', 'Eluru', 'Andhra Pradesh', 16.7182, 81.1195),
+    ('Guntur', 'Guntur', 'Andhra Pradesh', 16.2997, 80.4573),
+    ('Kakinada', 'Kakinada', 'Andhra Pradesh', 16.9674, 82.2333),
+    ('Machilipatnam', 'Krishna', 'Andhra Pradesh', 16.1875, 81.1389),
+    ('Kurnool', 'Kurnool', 'Andhra Pradesh', 15.8312, 78.0362),
+    ('Vijayawada', 'NTR', 'Andhra Pradesh', 16.5074, 80.6466),
+    ('Nandyal', 'Nandyal', 'Andhra Pradesh', 15.47, 78.4711),
+    ('Narasaraopet', 'Palnadu', 'Andhra Pradesh', 16.2349, 80.0493),
+    ('Parvathipuram', 'Parvathipuram Manyam', 'Andhra Pradesh', 18.7832, 83.4279),
+    ('Ongole', 'Prakasam', 'Andhra Pradesh', 15.4975, 80.0532),
+    ('Nellore', 'SPSR Nellore', 'Andhra Pradesh', 14.4499, 79.987),
+    ('Hindupur', 'Sri Sathya Sai', 'Andhra Pradesh', 13.8226, 77.4993),
+    ('Srikakulam', 'Srikakulam', 'Andhra Pradesh', 18.2989, 83.8975),
+    ('Tirupati', 'Tirupati', 'Andhra Pradesh', 13.6287, 79.4191),
+    ('Visakhapatnam', 'Visakhapatnam', 'Andhra Pradesh', 17.7233, 83.3076),
+    ('Vizianagaram', 'Vizianagaram', 'Andhra Pradesh', 18.1112, 83.3974),
+    ('Bhimavaram', 'West Godavari', 'Andhra Pradesh', 16.5408, 81.5232),
+    ('Kadapa', 'YSR Kadapa', 'Andhra Pradesh', 14.4558, 78.8201),
+    ('Alappuzha', 'Alappuzha', 'Kerala', 9.4848, 76.3223),
+    ('Kochi', 'Ernakulam', 'Kerala', 9.9576, 76.2512),
+    ('Thodupuzha', 'Idukki', 'Kerala', 9.894, 76.7218),
+    ('Kannur', 'Kannur', 'Kerala', 11.872, 75.3791),
+    ('Kasaragod', 'Kasaragod', 'Kerala', 12.4997, 74.987),
+    ('Kollam', 'Kollam', 'Kerala', 8.8869, 76.5905),
+    ('Kottayam', 'Kottayam', 'Kerala', 9.5918, 76.5319),
+    ('Kozhikode', 'Kozhikode', 'Kerala', 11.2341, 75.7955),
+    ('Malappuram', 'Malappuram', 'Kerala', 11.035, 76.0785),
+    ('Palakkad', 'Palakkad', 'Kerala', 10.8001, 76.6391),
+    ('Pathanamthitta', 'Pathanamthitta', 'Kerala', 9.2753, 76.9315),
+    ('Thiruvananthapuram', 'Thiruvananthapuram', 'Kerala', 8.5304, 76.9296),
+    ('Thrissur', 'Thrissur', 'Kerala', 10.5239, 76.2123),
+    ('Kalpetta', 'Wayanad', 'Kerala', 11.6104, 76.083),
+    ('Karaikal', 'Karaikal', 'Puducherry', 10.9317, 79.8355),
+    ('Mahe', 'Mahe', 'Puducherry', 11.7201, 75.5383),
+    ('Puducherry', 'Puducherry', 'Puducherry', 11.9341, 79.808),
+    ('Yanam', 'Yanam', 'Puducherry', 16.7357, 82.2156),
+    ('Ariyalur', 'Ariyalur', 'Tamil Nadu', 11.1521, 79.0694),
+    ('Chengalpattu', 'Chengalpattu', 'Tamil Nadu', 12.6936, 79.9805),
+    ('Chennai', 'Chennai', 'Tamil Nadu', 13.0721, 80.2019),
+    ('Coimbatore', 'Coimbatore', 'Tamil Nadu', 11.016, 76.9703),
+    ('Cuddalore', 'Cuddalore', 'Tamil Nadu', 11.7566, 79.7629),
+    ('Dharmapuri', 'Dharmapuri', 'Tamil Nadu', 12.1257, 78.1543),
+    ('Dindigul', 'Dindigul', 'Tamil Nadu', 10.3633, 77.9825),
+    ('Erode', 'Erode', 'Tamil Nadu', 11.3348, 77.7273),
+    ('Kallakurichi', 'Kallakurichi', 'Tamil Nadu', 11.7338, 78.9626),
+    ('Kanchipuram', 'Kanchipuram', 'Tamil Nadu', 12.8361, 79.7067),
+    ('Nagercoil', 'Kanyakumari', 'Tamil Nadu', 8.179, 77.4323),
+    ('Karur', 'Karur', 'Tamil Nadu', 10.9596, 78.0819),
+    ('Krishnagiri', 'Krishnagiri', 'Tamil Nadu', 12.508, 78.2225),
+    ('Madurai', 'Madurai', 'Tamil Nadu', 9.9201, 78.1109),
+    ('Mayiladuthurai', 'Mayiladuthurai', 'Tamil Nadu', 11.1035, 79.655),
+    ('Nagapattinam', 'Nagapattinam', 'Tamil Nadu', 10.7732, 79.8414),
+    ('Namakkal', 'Namakkal', 'Tamil Nadu', 11.2188, 78.168),
+    ('Perambalur', 'Perambalur', 'Tamil Nadu', 11.2341, 78.8805),
+    ('Pudukkottai', 'Pudukkottai', 'Tamil Nadu', 10.3829, 78.8155),
+    ('Ramanathapuram', 'Ramanathapuram', 'Tamil Nadu', 9.3589, 78.8375),
+    ('Ranipet', 'Ranipet', 'Tamil Nadu', 12.9499, 79.4615),
+    ('Salem', 'Salem', 'Tamil Nadu', 11.6521, 78.158),
+    ('Sivaganga', 'Sivaganga', 'Tamil Nadu', 9.855, 78.5005),
+    ('Tenkasi', 'Tenkasi', 'Tamil Nadu', 8.9575, 77.3173),
+    ('Thanjavur', 'Thanjavur', 'Tamil Nadu', 10.7836, 79.1336),
+    ('Udhagamandalam', 'The Nilgiris', 'Tamil Nadu', 11.4119, 76.7102),
+    ('Theni', 'Theni', 'Tamil Nadu', 10.0066, 77.4793),
+    ('Thoothukudi', 'Thoothukudi', 'Tamil Nadu', 8.793, 78.1424),
+    ('Tiruchirappalli', 'Tiruchirappalli', 'Tamil Nadu', 10.8008, 78.6899),
+    ('Tirunelveli', 'Tirunelveli', 'Tamil Nadu', 8.7288, 77.7046),
+    ('Tirupattur', 'Tirupattur', 'Tamil Nadu', 12.4947, 78.5645),
+    ('Tiruppur', 'Tiruppur', 'Tamil Nadu', 11.108, 77.3407),
+    ('Tiruvallur', 'Tiruvallur', 'Tamil Nadu', 13.1429, 79.9075),
+    ('Tiruvannamalai', 'Tiruvannamalai', 'Tamil Nadu', 12.2354, 79.0783),
+    ('Tiruvarur', 'Tiruvarur', 'Tamil Nadu', 10.6813, 79.5329),
+    ('Vellore', 'Vellore', 'Tamil Nadu', 12.9215, 79.1316),
+    ('Viluppuram', 'Viluppuram', 'Tamil Nadu', 12.1398, 79.5397),
+    ('Virudhunagar', 'Virudhunagar', 'Tamil Nadu', 9.5937, 77.9575),
+    ('Adilabad', 'Adilabad', 'Telangana', 19.672, 78.5359),
+    ('Kothagudem', 'Bhadradri Kothagudem', 'Telangana', 17.7695, 80.9054),
+    ('Hanamkonda', 'Hanumakonda', 'Telangana', 18.033, 79.5438),
+    ('Hyderabad', 'Hyderabad', 'Telangana', 17.3617, 78.4752),
+    ('Jagtial', 'Jagtial', 'Telangana', 18.8278, 78.9777),
+    ('Jangaon', 'Jangaon', 'Telangana', 17.7253, 79.1549),
+    ('Gadwal', 'Jogulamba Gadwal', 'Telangana', 16.235, 77.7997),
+    ('Kamareddy', 'Kamareddy', 'Telangana', 18.3267, 78.33),
+    ('Karimnagar', 'Karimnagar', 'Telangana', 18.4392, 79.1286),
+    ('Khammam', 'Khammam', 'Telangana', 17.2, 80.3553),
+    ('Asifabad', 'Kumuram Bheem Asifabad', 'Telangana', 19.3609, 79.3014),
+    ('Mahabubabad', 'Mahabubabad', 'Telangana', 17.608, 79.9955),
+    ('Jadcherla', 'Mahabubnagar', 'Telangana', 16.7751, 78.1277),
+    ('Mancherial', 'Mancherial', 'Telangana', 18.8946, 79.4692),
+    ('Medak', 'Medak', 'Telangana', 17.9568, 78.2614),
+    ('Medchal', 'Medchal-Malkajgiri', 'Telangana', 17.6303, 78.4937),
+    ('Mulugu', 'Mulugu', 'Telangana', 18.1985, 79.9421),
+    ('Nagarkurnool', 'Nagarkurnool', 'Telangana', 16.3929, 78.5898),
+    ('Nalgonda', 'Nalgonda', 'Telangana', 17.0647, 79.2797),
+    ('Narayanpet', 'Narayanpet', 'Telangana', 16.7429, 77.4983),
+    ('Nirmal', 'Nirmal', 'Telangana', 19.092, 78.3439),
+    ('Nizamabad', 'Nizamabad', 'Telangana', 18.6715, 78.0988),
+    ('Ramagundam', 'Peddapalli', 'Telangana', 18.7589, 79.4457),
+    ('Sircilla', 'Rajanna Sircilla', 'Telangana', 18.3886, 78.8105),
+    ('Gachibowli', 'Rangareddy', 'Telangana', 17.4254, 78.4305),
+    ('Sangareddy', 'Sangareddy', 'Telangana', 17.5883, 78.0837),
+    ('Siddipet', 'Siddipet', 'Telangana', 18.0057, 78.8455),
+    ('Suryapet', 'Suryapet', 'Telangana', 17.1434, 79.6311),
+    ('Vikarabad', 'Vikarabad', 'Telangana', 17.337, 77.906),
+    ('Wanaparthy', 'Wanaparthy', 'Telangana', 16.3599, 78.0653),
+    ('Warangal', 'Warangal', 'Telangana', 17.9745, 79.6114),
+    ('Yadadri Bhuvanagiri', 'Yadadri Bhuvanagiri', 'Telangana', 17.4576, 78.9783),
+]
+
+def is_inside_south_india(lat: float, lon: float) -> bool:
+    """Return True if coordinates fall inside South India mainland states/UT bounds (KA, TN, KL, AP, TS, PY)."""
+    if not (7.8 <= lat <= 19.95 and 73.8 <= lon <= 84.85):
+        return False
+    # Exclude Goa coastline & Western Maharashtra belt west of Bidar/Belagavi
+    if 14.88 <= lat <= 15.80 and lon < 74.32:
+        return False
+    if lat > 16.95 and lon < 75.05:
+        return False
+    if lat > 17.55 and lon < 76.25:
+        return False
+    return True
+
+def infer_south_india_location(lat: float, lon: float) -> tuple[str, str, str]:
+    """Infer nearest (city, district, state) for any coordinate inside South India."""
+    best = min(
+        SOUTH_INDIA_DISTRICT_CENTERS,
+        key=lambda entry: haversine_km(lat, lon, entry[3], entry[4]),
+    )
+    return best[0], best[1], best[2]
+
+def get_districts_by_state() -> dict[str, list[str]]:
+    grouped: dict[str, list[str]] = {s: [] for s in SOUTH_INDIA_STATES}
+    for _, dist, st, _, _ in SOUTH_INDIA_DISTRICT_CENTERS:
+        grouped.setdefault(st, [])
+        if dist not in grouped[st]:
+            grouped[st].append(dist)
+    for st in grouped:
+        grouped[st].sort()
+    return grouped

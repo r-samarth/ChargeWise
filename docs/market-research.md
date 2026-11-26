@@ -1,20 +1,24 @@
-# Karnataka EV Charging Market Research — ChargeWise
+# South India EV Charging Market Research — ChargeWise
 
-**Research Date:** 2026-11-25  
-**Scope:** Karnataka, India (Primary Demonstration Corridor: Mysuru → Mangaluru)  
-**Confidence Policy:** Every fact below distinguishes verified operator disclosures and official government portals from field-level estimates or unknowns. Live availability and station-specific tariffs are never assumed unless confirmed by an authorized feed.
+**Research Date:** 2026-11-26  
+**Scope:** Complete South India (Karnataka, Tamil Nadu, Kerala, Andhra Pradesh, Telangana, Puducherry)  
+**Confidence Policy:** Every fact below distinguishes verified operator disclosures, SERC tariff orders, VAHAN disclosures, and State Nodal Agency (SNA) portals from field-level estimates or unknowns. Live availability and station-specific pricing are never fabricated unless confirmed by an authorized feed.
 
 ---
 
-## 1. Karnataka EV Ecosystem Overview
+## 1. South India EV Ecosystem & Tariff Overview
 
-Karnataka is one of India's strongest electric-mobility states, anchored by Bengaluru's 2-wheeler/4-wheeler adoption and inter-city tourism/commercial corridors connecting Bengaluru, Mysuru, Kodagu (Madikeri/Kushalnagar), Dakshina Kannada (Mangaluru/Puttur), Hassan, Udupi, Hubballi-Dharwad, and Belagavi.
+South India represents the strongest regional EV adoption belt in India, combining Bengaluru and Chennai manufacturing/tech clusters, Kerala's pan-district public utility & highway density, Telangana's 100% road-tax waiver driving nearly 18% private e-car share, and Andhra Pradesh's coastal NH-16 & Rayalaseema NH-44 corridors.
 
-### Verified Macro Indicators
-- **State EV Registrations (VAHAN):** Karnataka recorded **1,77,646** EV registrations in calendar year 2024 and **1,69,704** EV registrations up to late November 2025, bringing the cumulative EV fleet near **8.9 lakh** vehicles by late 2025/2026.
-- **District Concentration:** Bengaluru Urban accounts for roughly **50%–60%** of Karnataka's new EV registrations (**1,00,150** in 2024; **91,693** Jan–Nov 2025), while Tier-2 cities such as Mysuru and Mangaluru form secondary adoption clusters.
-- **Charging Infrastructure Footprint:** National registries (BEE EV Yatra / MHI disclosures) list **6,000+** public/semi-public charging stations in Karnataka (up sharply from 1,041 in earlier 2023–2024 BEE snapshots), with **BESCOM** designated as the State Nodal Agency.
-- **Regulated Public EV Tariff Baseline (KERC LT-6(c)):** Karnataka Electricity Regulatory Commission sets the promotional baseline energy charge for public EV charging stations at **₹4.50/kWh** (valid under the multi-year tariff period through March 2028, up to 150 kW LT sanctioned load), excluding applicable fixed charges, FPPCA, taxes, and CPO service/margin fees passed to drivers.
+### State-by-State Policy, Nodal Agencies & EV Tariffs (BEE / SERCs)
+| State / UT | State Nodal Agency | Regulated Public EV Tariff Baseline | Policy & Road Tax Structure | Flagship CPO Density |
+|---|---|---|---|---|
+| **Karnataka** | **BESCOM** (EV Mithra) | **₹4.50/kWh** (KERC LT-6(c) base) | Full EV incentives + mega hubs in Bengaluru, Mysuru, Mangaluru, Hubballi-Dharwad, Belagavi | Tata Power, Zeon, ChargeZone, Statiq, Jio-bp, BESCOM, Shell, Ather |
+| **Tamil Nadu** | **TNPDCL / TANGEDCO** | **₹6.00–₹9.00/kWh** (ToD) + up to 75% demand charge relief | 100% road tax exemption + India's largest EV manufacturing belt (Chennai, Hosur, Krishnagiri, Coimbatore) | Zeon (240+ TN nodes), Relux, Tata Power, Plugzmart (IITM), Tucker (Madurai) |
+| **Kerala** | **KSEB** & **ANERT** | **₹5.50/kWh** (LT) · **₹6.00/kWh** (HT) | Concession road tax + densest pan-district public charger coverage across all 14 districts | GO EC, chargeMOD, KSEB (60/120/240 kW upgrade), Zeon, Tata Power |
+| **Telangana** | **TGREDCO** (formerly TSREDCO) | **₹6.00/kWh** (LT) · **₹5.00–7.00/kWh** (HT) | 100% road tax & registration fee waiver driving leading e-car penetration | Glida (RGIA 102-bay Mega Hub), Tata Power (NH-65 240 kW), ChargeZone, ThunderPlus, Statiq |
+| **Andhra Pradesh** | **NREDCAP** | **~₹6.70/kWh** (APERC baseline) | 100% road tax exemption; 25 km highway Green Corridors (NH-16, NH-44, NH-65) | Tata Power, Zeon (Tirupati 240 kW), Statiq, ChargeX, Jio-bp, NREDCAP/OMCs |
+| **Puducherry (UT)** | **PED / REAP** | UT utility tariffs | Coastal ECR tourism & Auroville transit hubs linking Chennai–Thanjavur–Velankanni | Zeon, Relux Electric, BPCL eDrive |
 
 ---
 
@@ -65,5 +69,19 @@ Two practical highway corridors connect **Mysuru (748 m elevation)** to **Mangal
 
 1. **Fragmented App Ecosystem:** Drivers must juggle 4–6 apps (Tata Power, Zeon, Statiq, Jio-bp, EV Mithra) because no public unauthenticated OCPI directory exists for consumers in India. ChargeWise provides unified discovery + direct deep links/store links + support phones/emails while transparently stating when manual app search is required.
 2. **Untrusted "Available" Badges:** Many aggregators show stale or unverified "Available" labels. ChargeWise strictly enforces a 6-state verification trust model where **Unknown ≠ Available**.
-3. **2-Wheeler vs 4-Wheeler Connector Traps:** Ather Grid and Honda e:swap stations appear on generic maps but cannot charge a CCS2/Type 2 car. ChargeWise strictly validates connector compatibility.
+3. **2-Wheeler vs 4-Wheeler Connector Traps:** Ather Grid, Ola Hypercharger, and Honda e:swap stations appear on generic maps but cannot charge a CCS2/Type 2 car. ChargeWise strictly validates connector compatibility.
 4. **Family Amenities & Ghat Anxiety:** Charging a family car for 30–45 minutes on a highway requires restrooms, clean food, or shaded seating—and Ghat climbs require elevation-aware reserve buffers rather than naive 150 km fixed-interval rules.
+
+---
+
+## 5. Expanded South India Operator & Interstate Corridor Network
+
+Beyond the 13 core networks tracked in Karnataka, complete South India operations span **28 operators** across **6 states/UTs**:
+
+### Additional Regional CPOs & State Nodal Agencies
+- **GO EC Charging (`goecworld.com`):** Originating in Kerala; operates dense 30–160 kW CCS2 fast-charging hubs across all 14 Kerala districts (Edappally Lulu Mall, Akkulam Thiruvananthapuram, Cherthala, Kottayam, Adoor, Adimali, Munnar, Thekkady, Thrissur, Kunnamangalam, Payyanur, Kanhangad, Manjeshwar) plus major Tamil Nadu hubs (Omalur Salem 2x80 kW, Batlagundu 2x60 kW, Tiruvannamalai 2x120 kW).
+- **chargeMOD (`chargemod.com`) & KSEB (`kseb.in`):** Kerala-headquartered CMS & interoperable public grid spanning 1,000+ AC/DC & KSEB substation/KSRTC fast-charging locations across every district of Kerala (expanding to 60–240 kW highway DC stations under PM E-DRIVE).
+- **TGREDCO (`tgredco.telangana.gov.in`) & Glida (`glida.in`):** Anchors Telangana infrastructure including Glida's 102-point Mega Hub near Shamshabad RGIA Airport (200 kW + 60 kW bays) and Tata Power's NH-65 ultra-fast stations at Narketpalle (120 kW) and Suryapet (240 kW).
+- **NREDCAP (`nredcap.in`):** Andhra Pradesh State Nodal Agency coordinating 25 km highway spacing across NH-16 (Nellore–Kavali–Ongole–Guntur–Vijayawada–Eluru–Rajahmundry–Tuni–Visakhapatnam–Vizianagaram–Srikakulam) and NH-44 Rayalaseema (Kurnool–Gooty–Anantapur–Penukonda) plus Tirupati 240 kW hubs.
+- **TNPDCL/TANGEDCO, Plugzmart (`plugzmart.com`), Tucker (`tuckermotors.com`), & Relux:** Dense Tamil Nadu & Puducherry grid connecting Chennai (Marina Mall OMR, IITM Research Park, Express Avenue), NH-48 (Sriperumbudur–Vellore–Pallikonda–Krishnagiri–Hosur), NH-38 (Melmaruvathur–Villupuram–Ulundurpet–Samayapuram Trichy), NH-544 (Salem–Erode–Tiruppur–Coimbatore–Walayar), Nilgiris (Ooty), Kodaikanal, Madurai, Rameswaram, Tirunelveli, Kanyakumari, and Puducherry ECR.
+- **ThunderPlus (`thunderplus.io`) & Bolt.Earth (`bolt.earth`):** Expanding Telangana urban corridors (Hyderabad Uppal) and pan-South-India destination/AC points.

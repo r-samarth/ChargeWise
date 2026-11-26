@@ -277,12 +277,20 @@ export interface AnalyticsOverview {
   total_stations: number;
   total_connectors: number;
   total_operators: number;
+  stations_by_state?: Array<{ state: string; count: number }>;
   stations_by_district: Array<{ district: string; count: number }>;
   stations_by_operator: Array<{ operator: string; count: number }>;
   connectors_by_type: Array<{ connector_type: string; count: number }>;
   power_kw_distribution: Array<{ bucket: string; count: number }>;
   verification_breakdown: Array<{ status: string; count: number }>;
   karnataka_ev_benchmark: Record<string, string | number>;
+  south_india_ev_benchmark?: Record<string, unknown>;
+}
+
+export interface StationRegions {
+  states: string[];
+  districts_by_state: Record<string, string[]>;
+  counts_by_state: Record<string, number>;
 }
 
 export interface DataQualityMetrics {

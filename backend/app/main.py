@@ -31,7 +31,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     version="1.0.0",
-    description="Karnataka EV Charging Intelligence & Smart Trip Planner API",
+    description="South India EV Charging Intelligence & Smart Trip Planner API",
     lifespan=lifespan,
 )
 

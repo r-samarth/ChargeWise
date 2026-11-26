@@ -23,6 +23,7 @@ class AnalyticsService:
         operators = list(self.db.scalars(select(Operator)))
         connectors = list(self.db.scalars(select(ChargingConnector)))
 
+        state_counts = Counter(s.state for s in stations)
         district_counts = Counter(s.district for s in stations)
         operator_counts = Counter(s.operator.name if s.operator else "Independent / Unassigned" for s in stations)
         verification_counts = Counter(s.verification_status for s in stations)
@@ -47,6 +48,9 @@ class AnalyticsService:
             total_stations=len(stations),
             total_connectors=sum(c.connector_count for c in connectors),
             total_operators=len(operators),
+            stations_by_state=[
+                {"state": k, "count": v} for k, v in state_counts.most_common()
+            ],
             stations_by_district=[
                 {"district": k, "count": v} for k, v in district_counts.most_common()
             ],
@@ -69,5 +73,23 @@ class AnalyticsService:
                 "bengaluru_2024": 100150,
                 "bengaluru_2025_ytd_nov": 91693,
                 "kerc_lt6c_tariff_inr_per_kwh": 4.50,
+            },
+            south_india_ev_benchmark={
+                "source": "MoRTH VAHAN & BEE State Tariff Disclosures",
+                "states_covered": [
+                    "Karnataka",
+                    "Tamil Nadu",
+                    "Kerala",
+                    "Andhra Pradesh",
+                    "Telangana",
+                    "Puducherry",
+                ],
+                "ev_tariffs_inr_per_kwh": {
+                    "Karnataka": 4.50,
+                    "Kerala": 5.50,
+                    "Telangana": 6.00,
+                    "Andhra Pradesh": 6.70,
+                    "Tamil Nadu": "6.00-9.00 (ToD)",
+                },
             },
         )

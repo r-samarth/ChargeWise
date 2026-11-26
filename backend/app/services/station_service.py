@@ -126,6 +126,7 @@ class StationService:
         q: str | None = None,
         city: str | None = None,
         district: str | None = None,
+        state: str | None = None,
         operator_slug: str | None = None,
         connector_type: str | None = None,
         min_power_kw: float | None = None,
@@ -137,6 +138,7 @@ class StationService:
             q=q,
             city=city,
             district=district,
+            state=state,
             operator_slug=operator_slug,
             connector_type=connector_type,
             min_power_kw=min_power_kw,
@@ -150,6 +152,19 @@ class StationService:
             page=page,
             page_size=page_size,
         )
+
+    def list_regions(self) -> dict:
+        rows = self.repo.list_station_regions()
+        districts_by_state: dict[str, list[str]] = {}
+        counts_by_state: dict[str, int] = {}
+        for st, dist, cnt in rows:
+            districts_by_state.setdefault(st, []).append(dist)
+            counts_by_state[st] = counts_by_state.get(st, 0) + cnt
+        return {
+            "states": sorted(districts_by_state.keys()),
+            "districts_by_state": districts_by_state,
+            "counts_by_state": counts_by_state,
+        }
 
     def nearby_stations(
         self,

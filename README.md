@@ -1,6 +1,6 @@
-# ChargeWise — Karnataka EV Charging Intelligence & Smart Trip Planner
+# ChargeWise — South India EV Charging Intelligence & Smart Trip Planner
 
-ChargeWise is a production-minded EV charging discovery, verification, and deterministic trip-planning platform built specifically for **Karnataka, India** (featuring the **Mysuru → Mangaluru** corridor across NH-275 & NH-75).
+ChargeWise is a production-minded EV charging discovery, verification, and deterministic trip-planning platform covering **complete South India** (**Karnataka, Tamil Nadu, Kerala, Andhra Pradesh, Telangana, and Puducherry UT**) across 300+ stations, 100+ districts, 28 EV operators, and 51 Indian EV catalog trims.
 
 > **Core Engineering Principle — Trust:** ChargeWise never fabricates live availability, pricing, ratings, or connector ratings. Unknown values are surfaced honestly (`Unknown` occupancy, `Information unavailable` for unverified amenity hours/ratings, and a 6-state verification model).
 
@@ -87,7 +87,7 @@ firebase emulators:exec --only firestore "npm --prefix tests/firestore test"
 
 ## Documentation Index
 
-- [Market Research (Karnataka & 13+ Operators)](docs/market-research.md)
+- [Market Research (South India & 28 Operators)](docs/market-research.md)
 - [Data Sources, Licensing & Provenance](docs/data-sources.md)
 - [System Architecture](docs/architecture.md)
 - [Database Design & Ownership Matrix](docs/database-design.md)

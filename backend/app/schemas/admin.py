@@ -73,9 +73,11 @@ class AnalyticsOverviewOut(BaseModel):
     total_stations: int
     total_connectors: int
     total_operators: int
+    stations_by_state: list[dict[str, Any]] = Field(default_factory=list)
     stations_by_district: list[dict[str, Any]]
     stations_by_operator: list[dict[str, Any]]
     connectors_by_type: list[dict[str, Any]]
     power_kw_distribution: list[dict[str, Any]]
     verification_breakdown: list[dict[str, Any]]
     karnataka_ev_benchmark: dict[str, Any]
+    south_india_ev_benchmark: dict[str, Any] = Field(default_factory=dict)

@@ -152,8 +152,8 @@ class StationCreateIn(BaseModel):
     city: str = Field(min_length=2, max_length=100)
     district: str = Field(min_length=2, max_length=100)
     state: str = "Karnataka"
-    latitude: float = Field(ge=11.0, le=19.0)
-    longitude: float = Field(ge=73.5, le=79.0)
+    latitude: float = Field(ge=7.5, le=20.5)
+    longitude: float = Field(ge=73.5, le=85.5)
     charging_type: Literal["DC_FAST", "AC", "MIXED", "SWAP_OR_2W"] = "DC_FAST"
     opening_hours: str | None = None
     pricing_info: str | None = None
@@ -173,6 +173,7 @@ class StationUpdateIn(BaseModel):
     address: str | None = None
     city: str | None = None
     district: str | None = None
+    state: str | None = None
     opening_hours: str | None = None
     pricing_info: str | None = None
     pricing_verified: bool | None = None

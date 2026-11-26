@@ -1,15 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { StationMap } from "../components/StationMap";
 import { StatusAlert } from "../components/StatusAlert";
 import { AvailabilityBadge, VerificationBadge } from "../components/VerificationBadge";
+import { SOUTH_INDIA_STATE_CENTERS } from "../constants/southIndiaPlaces";
 import { apiRequest } from "../lib/api";
-import type { Operator, StationList } from "../types/api";
+import type { Operator, StationList, StationRegions } from "../types/api";
+
+const FALLBACK_STATES = [
+  "Karnataka",
+  "Tamil Nadu",
+  "Kerala",
+  "Andhra Pradesh",
+  "Telangana",
+  "Puducherry",
+];
 
 export function StationsExplorerPage() {
   const [q, setQ] = useState("");
+  const [stateFilter, setStateFilter] = useState("");
   const [district, setDistrict] = useState("");
   const [operator, setOperator] = useState("");
   const [connectorType, setConnectorType] = useState("");
@@ -22,15 +33,38 @@ export function StationsExplorerPage() {
     queryFn: () => apiRequest<Operator[]>("/operators"),
   });
 
+  const { data: regions } = useQuery({
+    queryKey: ["station-regions"],
+    queryFn: () => apiRequest<StationRegions>("/stations/regions"),
+  });
+
+  const availableStates = useMemo(
+    () => (regions?.states.length ? regions.states : FALLBACK_STATES),
+    [regions]
+  );
+
+  const availableDistricts = useMemo(() => {
+    if (!regions) return [];
+    if (stateFilter && regions.districts_by_state[stateFilter]) {
+      return regions.districts_by_state[stateFilter];
+    }
+    const all = new Set<string>();
+    Object.values(regions.districts_by_state).forEach((list) =>
+      list.forEach((d) => all.add(d))
+    );
+    return Array.from(all).sort();
+  }, [regions, stateFilter]);
+
   const queryParams = new URLSearchParams();
   if (q) queryParams.set("q", q);
+  if (stateFilter) queryParams.set("state", stateFilter);
   if (district) queryParams.set("district", district);
   if (operator) queryParams.set("operator", operator);
   if (connectorType) queryParams.set("connector_type", connectorType);
   if (minPower) queryParams.set("min_power_kw", minPower);
   if (verification) queryParams.set("verification_status", verification);
   queryParams.set("page", String(page));
-  queryParams.set("page_size", "60");
+  queryParams.set("page_size", "320");
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["stations", queryParams.toString()],
@@ -38,17 +72,64 @@ export function StationsExplorerPage() {
   });
 
   const stations = data?.items || [];
+  const mapConfig =
+    SOUTH_INDIA_STATE_CENTERS[stateFilter || "ALL"] || SOUTH_INDIA_STATE_CENTERS.ALL;
+
+  const handleStateSelect = (nextState: string) => {
+    setStateFilter(nextState);
+    setDistrict("");
+    setPage(1);
+  };
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
-      <div className="space-y-1">
-        <span className="cw-eyebrow">Karnataka Registry & Trust Filter</span>
+      <div className="space-y-1.5">
+        <span className="cw-eyebrow">South India Registry &amp; Trust Filter</span>
         <h1 className="text-[28px] sm:text-[34px] font-bold text-[#0F172A] leading-tight">
-          Karnataka Charging Station Explorer
+          South India Charging Station Explorer
         </h1>
         <p className="text-[15px] text-[#475569]">
-          Filter by district, operator, connector standard, and verification trust level.
+          Filter across Karnataka, Tamil Nadu, Kerala, Andhra Pradesh, Telangana, and Puducherry by state, district, operator, connector, and trust tier.
         </p>
+      </div>
+
+      {/* Quick State Filter Pills */}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by state">
+        <button
+          type="button"
+          onClick={() => handleStateSelect("")}
+          className={
+            stateFilter === ""
+              ? "cw-btn-primary !py-1.5 !px-3.5"
+              : "cw-btn-secondary !py-1.5 !px-3.5"
+          }
+        >
+          All South India
+          {regions?.counts_by_state && (
+            <span className="ml-1 cw-num opacity-80">
+              ({Object.values(regions.counts_by_state).reduce((a, b) => a + b, 0)})
+            </span>
+          )}
+        </button>
+        {availableStates.map((st) => (
+          <button
+            key={st}
+            type="button"
+            onClick={() => handleStateSelect(st)}
+            className={
+              stateFilter === st
+                ? "cw-btn-primary !py-1.5 !px-3.5"
+                : "cw-btn-secondary !py-1.5 !px-3.5"
+            }
+          >
+            {st}
+            {regions?.counts_by_state?.[st] !== undefined && (
+              <span className="ml-1 cw-num opacity-80">
+                ({regions.counts_by_state[st]})
+              </span>
+            )}
+          </button>
+        ))}
       </div>
 
       {/* Filters */}
@@ -60,7 +141,7 @@ export function StationsExplorerPage() {
           <input
             id="station-search"
             className="cw-input !pl-10"
-            placeholder="Search city, station, or address..."
+            placeholder="Search city, highway, station, or state..."
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
@@ -83,38 +164,14 @@ export function StationsExplorerPage() {
             setPage(1);
           }}
         >
-          <option value="">All Districts</option>
-          <option value="Bagalkot">Bagalkot</option>
-          <option value="Ballari">Ballari</option>
-          <option value="Belagavi">Belagavi</option>
-          <option value="Bengaluru Rural">Bengaluru Rural</option>
-          <option value="Bengaluru Urban">Bengaluru Urban</option>
-          <option value="Bidar">Bidar</option>
-          <option value="Chamarajanagar">Chamarajanagar</option>
-          <option value="Chikkaballapur">Chikkaballapur</option>
-          <option value="Chikkamagaluru">Chikkamagaluru</option>
-          <option value="Chitradurga">Chitradurga</option>
-          <option value="Dakshina Kannada">Dakshina Kannada</option>
-          <option value="Davanagere">Davanagere</option>
-          <option value="Dharwad">Dharwad</option>
-          <option value="Gadag">Gadag</option>
-          <option value="Hassan">Hassan</option>
-          <option value="Haveri">Haveri</option>
-          <option value="Kalaburagi">Kalaburagi</option>
-          <option value="Kodagu">Kodagu</option>
-          <option value="Kolar">Kolar</option>
-          <option value="Koppal">Koppal</option>
-          <option value="Mandya">Mandya</option>
-          <option value="Mysuru">Mysuru</option>
-          <option value="Raichur">Raichur</option>
-          <option value="Ramanagara">Ramanagara</option>
-          <option value="Shivamogga">Shivamogga</option>
-          <option value="Tumakuru">Tumakuru</option>
-          <option value="Udupi">Udupi</option>
-          <option value="Uttara Kannada">Uttara Kannada</option>
-          <option value="Vijayanagara">Vijayanagara</option>
-          <option value="Vijayapura">Vijayapura</option>
-          <option value="Yadgir">Yadgir</option>
+          <option value="">
+            {stateFilter ? `All Districts in ${stateFilter}` : "All Districts (100+)"}
+          </option>
+          {availableDistricts.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
         </select>
 
         <select
@@ -190,6 +247,7 @@ export function StationsExplorerPage() {
             <option value="22">22+ kW</option>
             <option value="50">50+ kW</option>
             <option value="60">60+ kW</option>
+            <option value="120">120+ kW</option>
           </select>
         </div>
       </div>
@@ -204,7 +262,12 @@ export function StationsExplorerPage() {
 
       {/* Map */}
       <div className="cw-card p-3.5">
-        <StationMap stations={stations} center={[12.82, 76.1]} zoom={7} height="420px" />
+        <StationMap
+          stations={stations}
+          center={mapConfig.center}
+          zoom={mapConfig.zoom}
+          height="440px"
+        />
       </div>
 
       {/* Station Cards */}
@@ -213,7 +276,7 @@ export function StationsExplorerPage() {
       ) : stations.length === 0 ? (
         <div className="cw-card p-9 text-center">
           <p className="text-[15px] text-[#475569]">
-            No stations matched your filters. Try clearing connector or district filters.
+            No stations matched your filters. Try clearing state, district, or connector filters.
           </p>
         </div>
       ) : (
@@ -232,7 +295,7 @@ export function StationsExplorerPage() {
                 </div>
                 <h2 className="text-[17.5px] font-bold text-[#0F172A] leading-snug">{s.name}</h2>
                 <p className="text-[13px] font-medium text-[#334155]">
-                  {s.operator?.name || "Independent"} · {s.city}, {s.district}
+                  {s.operator?.name || "Independent"} · {s.city}, {s.district}, {s.state}
                 </p>
                 <p className="text-[13px] text-[#64748B] line-clamp-2 leading-relaxed">{s.address}</p>
                 <div className="flex flex-wrap gap-1.5 pt-1">

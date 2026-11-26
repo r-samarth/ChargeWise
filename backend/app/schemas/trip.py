@@ -10,11 +10,11 @@ from app.schemas.station import AmenityOut, OperatorOut
 class TripPlanRequestIn(BaseModel):
     vehicle_id: UUID
     origin_name: str = Field(min_length=2, max_length=160)
-    origin_lat: float = Field(ge=11.0, le=19.0)
-    origin_lon: float = Field(ge=73.5, le=79.0)
+    origin_lat: float = Field(ge=7.5, le=20.5)
+    origin_lon: float = Field(ge=73.5, le=85.5)
     destination_name: str = Field(min_length=2, max_length=160)
-    destination_lat: float = Field(ge=11.0, le=19.0)
-    destination_lon: float = Field(ge=73.5, le=79.0)
+    destination_lat: float = Field(ge=7.5, le=20.5)
+    destination_lon: float = Field(ge=73.5, le=85.5)
     start_soc_pct: float = Field(ge=5.0, le=100.0)
     target_arrival_soc_pct: float = Field(default=20.0, ge=5.0, le=90.0)
     reserve_soc_pct: float = Field(default=12.0, ge=5.0, le=40.0)

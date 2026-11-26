@@ -11,7 +11,7 @@ sys.path.insert(0, str(BACKEND_DIR))
 
 from app.database.base import utc_now  # noqa: E402
 from app.database.session import SessionLocal  # noqa: E402
-from app.integrations.osm_parser import _infer_ka_city_district, load_karnataka_osm_stations  # noqa: E402
+from app.integrations.osm_parser import load_south_india_osm_stations  # noqa: E402
 from app.integrations.seed_data import (  # noqa: E402
     CORRIDOR_AMENITIES_SEED,
     CURATED_STATIONS_SEED,
@@ -29,6 +29,7 @@ from app.models.vehicle import EVVehicleCatalog  # noqa: E402
 from app.repositories.station_repo import StationRepository  # noqa: E402
 from app.services.deduplication import evaluate_deduplication  # noqa: E402
 from app.utils.geo import wkt_point  # noqa: E402
+from app.utils.south_india_geo import infer_south_india_location  # noqa: E402
 
 
 def seed_all() -> dict[str, int]:
@@ -74,7 +75,7 @@ def seed_all() -> dict[str, int]:
                 address=row["address"],
                 city=row["city"],
                 district=row["district"],
-                state="Karnataka",
+                state=row.get("state", "Karnataka"),
                 latitude=row["latitude"],
                 longitude=row["longitude"],
                 location=wkt_point(row["latitude"], row["longitude"]),
@@ -115,11 +116,11 @@ def seed_all() -> dict[str, int]:
 
         db.flush()
 
-        # 4. Real OSM Karnataka stations (with deduplication)
+        # 4. Real OSM South India stations (with deduplication)
         osm_raw = REPO_ROOT / "data" / "raw" / "osm_karnataka_chargers.json"
         if not osm_raw.exists():
             osm_raw = BACKEND_DIR / "app" / "integrations" / "osm_karnataka_chargers.json"
-        for row in load_karnataka_osm_stations(osm_raw):
+        for row in load_south_india_osm_stations(osm_raw):
             if repo.get_source_record(row["source"], row["source_id"]) is not None:
                 continue
             candidates = repo.find_dedupe_candidates(row["latitude"], row["longitude"], radius_meters=250.0)
@@ -157,7 +158,7 @@ def seed_all() -> dict[str, int]:
                     address=row["address"],
                     city=row["city"],
                     district=row["district"],
-                    state="Karnataka",
+                    state=row.get("state", "Karnataka"),
                     latitude=row["latitude"],
                     longitude=row["longitude"],
                     location=wkt_point(row["latitude"], row["longitude"]),
@@ -221,14 +222,17 @@ def seed_all() -> dict[str, int]:
 
         db.commit()
 
-        # 6. Backfill accurate Karnataka city/district for older generic OSM rows
+        # 6. Backfill accurate South India city/district/state for older generic OSM rows
         generic_rows = list(
             db.scalars(
-                select(ChargingStation).where(ChargingStation.district == "Karnataka")
+                select(ChargingStation).where(
+                    (ChargingStation.district == "Karnataka")
+                    | (ChargingStation.district == "South India")
+                )
             )
         )
         for st in generic_rows:
-            st.city, st.district = _infer_ka_city_district(st.latitude, st.longitude)
+            st.city, st.district, st.state = infer_south_india_location(st.latitude, st.longitude)
         if generic_rows:
             db.commit()
 

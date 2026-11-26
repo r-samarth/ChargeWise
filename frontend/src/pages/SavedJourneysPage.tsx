@@ -27,7 +27,7 @@ export function SavedJourneysPage() {
             Saved Journeys
           </h1>
           <p className="text-[15px] text-[#475569]">
-            Revisit your bookmarked Karnataka EV routes and charging stop plans.
+            Revisit your bookmarked South India EV routes and charging stop plans.
           </p>
         </div>
         <Link to="/plan" className="cw-btn-primary shrink-0">

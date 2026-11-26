@@ -34,6 +34,7 @@ class StationRepository:
         q: str | None = None,
         city: str | None = None,
         district: str | None = None,
+        state: str | None = None,
         operator_slug: str | None = None,
         connector_type: str | None = None,
         min_power_kw: float | None = None,
@@ -55,11 +56,14 @@ class StationRepository:
                 | ChargingStation.address.ilike(like)
                 | ChargingStation.city.ilike(like)
                 | ChargingStation.district.ilike(like)
+                | ChargingStation.state.ilike(like)
             )
         if city:
             stmt = stmt.where(ChargingStation.city.ilike(f"%{city.strip()}%"))
         if district:
             stmt = stmt.where(ChargingStation.district.ilike(f"%{district.strip()}%"))
+        if state:
+            stmt = stmt.where(ChargingStation.state.ilike(f"%{state.strip()}%"))
         if verification_status:
             stmt = stmt.where(ChargingStation.verification_status == verification_status)
         if operator_slug:
@@ -181,3 +185,17 @@ class StationRepository:
     def add_verification_log(self, log: StationVerificationLog) -> None:
         self.db.add(log)
         self.db.flush()
+
+    def list_station_regions(self) -> list[tuple[str, str, int]]:
+        """Return active (state, district, station_count) tuples sorted alphabetically."""
+        rows = self.db.execute(
+            select(
+                ChargingStation.state,
+                ChargingStation.district,
+                func.count(ChargingStation.id),
+            )
+            .where(ChargingStation.is_active.is_(True))
+            .group_by(ChargingStation.state, ChargingStation.district)
+            .order_by(ChargingStation.state, ChargingStation.district)
+        ).all()
+        return [(str(st), str(dist), int(cnt)) for st, dist, cnt in rows]
