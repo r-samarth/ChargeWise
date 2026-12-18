@@ -53,7 +53,7 @@ export function StationDetailsPage() {
               <span className="cw-pill cw-pill-warning">Data refresh recommended</span>
             )}
           </div>
-          <h1 className="text-[28px] sm:text-[34px] font-bold text-[#0F172A] leading-tight">
+          <h1 className="text-[32px] sm:text-[42px] font-extrabold tracking-tight text-[#0F172A] leading-[1.05]">
             {station.name}
           </h1>
           <p className="text-[15px] text-[#334155] leading-relaxed">{station.address}</p>
