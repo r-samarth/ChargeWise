@@ -123,3 +123,5 @@ npm run db:seed:local && npm run dev`.
 - **Health probe:** Configure Render health check path to `/health` (verifies PostgreSQL + PostGIS + Firestore client readiness).
 - **Firebase Free Quotas (Spark/Blaze):** 50,000 MAUs free (Email/Google); 50,000 Firestore reads/day & 20,000 writes/day free. Set Google Cloud billing budget alerts on Blaze.
 - **OSRM Public Demo Limit:** Public `router.project-osrm.org` is best-effort. For high traffic, self-host an `osrm-backend` Karnataka extract container alongside Render/VPS.
+
+<!-- Workers Builds auto-deploy verified setup -->
