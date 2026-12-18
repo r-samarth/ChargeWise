@@ -2,8 +2,9 @@
 // Port of the FastAPI backend preserving the /api/v1 contract.
 import { roleFromClaims, verifyFirebaseToken, type FirebaseClaims } from "./auth";
 import {
-  dedupeDecision, haversineKm, navUrl, normalizeOperatorName, nowIso, parseJson,
-  round, trustNote, uuid,
+  dedupeDecision, haversineKm, isOpen24Hours, isVerifiedStatus, navUrl,
+  normalizeOperatorName, nowIso, parseJson, round, trustNote, uuid,
+  verificationPercent,
 } from "./lib";
 import { planTrip, type AmenityRow, type StationRow } from "./planner";
 
@@ -27,11 +28,26 @@ class HttpError extends Error {
 const err = (status: number, detail: string) => new HttpError(status, detail);
 
 // ---------------------------------------------------------------- helpers
-const json = (data: unknown, status = 200): Response =>
+// Default: private, no-store (authenticated/mutating responses). Public GETs
+// pass PUBLIC_CACHE so Cloudflare/browsers absorb repeat reads instead of D1
+// + Worker CPU on every pan-India page view. Short max-age keeps station
+// data fresh; stale-while-revalidate hides revalidation latency.
+const PUBLIC_CACHE =
+  "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
+const json = (data: unknown, status = 200, cache = "private, no-store"): Response =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Cache-Control": cache },
   });
+
+// Pan-India coordinate bounds (was South-India-only, which rejected e.g.
+// Delhi/Jaipur trip plans and station imports outright).
+const INDIA = { latMin: 6.0, latMax: 38.5, lonMin: 68.0, lonMax: 97.5 };
+// Pagination caps: never load the whole (growing pan-India) station table in
+// one response. Clients page through with page/page_size + total, or use
+// bbox/nearby for map viewports.
+const MAX_PAGE_SIZE = 100;
+const DEFAULT_PAGE_SIZE = 25;
 
 const DEFAULT_CORS = [
   "http://localhost:5173",
@@ -134,7 +150,14 @@ function stationOut(s: Row, operator: Row | null, connectors: Row[], distanceKm?
     official_station_url: s.official_station_url, phone: s.phone,
     source: s.source, source_id: s.source_id,
     verification_status: s.verification_status,
-    confidence_score: s.confidence_score,
+    // confidence_score is normalised to the verification ceiling so existing
+    // clients rendering confidence_score*100 show a low % for unverified
+    // stations; verification_percent is the explicit field for new clients.
+    confidence_score: verificationPercent(s.verification_status, s.confidence_score) / 100,
+    verification_percent: verificationPercent(s.verification_status, s.confidence_score),
+    is_verified: isVerifiedStatus(s.verification_status),
+    // 24h ONLY from explicit opening_hours, never inferred.
+    is_open_24_hours: isOpen24Hours(s.opening_hours),
     last_verified_at: s.last_verified_at, data_updated_at: s.data_updated_at,
     is_active: !!s.is_active,
     connectors: connectors.map(connectorOut),
@@ -272,13 +295,21 @@ async function loadStationsWithRelations(
 ): Promise<Array<{ station: Row; operator: Row | null; connectors: Row[] }>> {
   if (!stationRows.length) return [];
   const ids = stationRows.map((s) => s.id);
+  const operatorIds = [...new Set(stationRows.map((s) => s.operator_id).filter(Boolean))];
   const [connectors, operators] = await Promise.all([
     selectWhereIn(
       env,
-      (ph) => `SELECT * FROM charging_connectors WHERE station_id IN (${ph})`,
+      (ph) => `SELECT id, station_id, connector_type, current_type, power_kw,
+                      connector_count, operational_status, availability_status,
+                      availability_updated_at
+               FROM charging_connectors WHERE station_id IN (${ph})`,
       ids,
     ),
-    env.DB.prepare("SELECT * FROM operators").all<Row>(),
+    // Only the operators these stations reference (was: whole operators table
+    // on every station read).
+    operatorIds.length
+      ? selectWhereIn(env, (ph) => `SELECT * FROM operators WHERE id IN (${ph})`, operatorIds)
+      : Promise.resolve([] as Row[]),
   ]);
   const connByStation = new Map<string, Row[]>();
   for (const c of connectors) {
@@ -286,7 +317,7 @@ async function loadStationsWithRelations(
     list.push(c);
     connByStation.set(c.station_id, list);
   }
-  const opById = new Map(operators.results.map((o) => [o.id, o]));
+  const opById = new Map(operators.map((o) => [o.id, o]));
   return stationRows.map((station) => ({
     station,
     operator: station.operator_id ? opById.get(station.operator_id) ?? null : null,
@@ -306,6 +337,8 @@ async function nearbyAmenities(env: Env, lat: number, lon: number, radiusKm: num
   let sql = `SELECT * FROM amenities WHERE latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?`;
   const params: unknown[] = [b.latMin, b.latMax, b.lonMin, b.lonMax];
   if (category) { sql += " AND category = ?"; params.push(category); }
+  sql += " LIMIT ?";
+  params.push(Math.min(500, limit * 10));
   const { results } = await env.DB.prepare(sql).bind(...params).all<Row>();
   return results
     .map((a) => ({ a, d: haversineKm(lat, lon, a.latitude, a.longitude) }))
@@ -317,8 +350,9 @@ async function nearbyAmenities(env: Env, lat: number, lon: number, radiusKm: num
 // ------------------------------------------------------------ public routes
 async function listStations(env: Env, url: URL): Promise<Response> {
   const q = url.searchParams;
-  const page = Math.max(1, Number(q.get("page") ?? 1) || 1);
-  const pageSize = Math.min(500, Math.max(1, Number(q.get("page_size") ?? 25) || 25));
+  const page = Math.min(1000, Math.max(1, Math.floor(Number(q.get("page") ?? 1)) || 1));
+  const pageSize = Math.min(MAX_PAGE_SIZE,
+    Math.max(1, Math.floor(Number(q.get("page_size") ?? DEFAULT_PAGE_SIZE)) || DEFAULT_PAGE_SIZE));
   const where: string[] = ["s.is_active = 1"];
   const params: unknown[] = [];
   const like = (cols: string[], value: string) => {
@@ -328,7 +362,23 @@ async function listStations(env: Env, url: URL): Promise<Response> {
   if (q.get("q")) like(["s.name", "s.address", "s.city", "s.district", "s.state"], q.get("q")!);
   if (q.get("city")) like(["s.city"], q.get("city")!);
   if (q.get("district")) like(["s.district"], q.get("district")!);
-  if (q.get("state")) like(["s.state"], q.get("state")!);
+  // Exact (case-insensitive) state match: indexable, unlike LIKE '%..%'.
+  // The frontend sends canonical state names from /stations/regions.
+  if (q.get("state")) {
+    where.push("LOWER(s.state) = LOWER(?)");
+    params.push(q.get("state")!.trim());
+  }
+  // Optional map-viewport bbox: load only what is on screen, paginated.
+  const bboxParams = ["min_lat", "max_lat", "min_lon", "max_lon"].map((k) => q.get(k));
+  if (bboxParams.some((v) => v !== null)) {
+    if (bboxParams.some((v) => v === null || !Number.isFinite(Number(v))))
+      throw err(422, "min_lat, max_lat, min_lon and max_lon must all be numbers.");
+    const [minLat, maxLat, minLon, maxLon] = bboxParams.map(Number);
+    if (minLat > maxLat || minLon > maxLon || maxLat - minLat > 20 || maxLon - minLon > 20)
+      throw err(422, "Invalid or oversized bounding box.");
+    where.push("s.latitude BETWEEN ? AND ? AND s.longitude BETWEEN ? AND ?");
+    params.push(minLat, maxLat, minLon, maxLon);
+  }
   if (q.get("operator")) {
     where.push("s.operator_id IN (SELECT id FROM operators WHERE slug = ?)");
     params.push(q.get("operator"));
@@ -361,7 +411,8 @@ async function listStations(env: Env, url: URL): Promise<Response> {
   return json({
     items: loaded.map((x) => stationOut(x.station, x.operator, x.connectors)),
     total: totalRow?.n ?? 0, page, page_size: pageSize,
-  });
+    has_next: page * pageSize < (totalRow?.n ?? 0),
+  }, 200, PUBLIC_CACHE);
 }
 
 async function stationRegions(env: Env): Promise<Response> {
@@ -381,14 +432,14 @@ async function stationRegions(env: Env): Promise<Response> {
     districtsByState[r.state].push(r.district);
     countsByState[r.state] += r.n;
   }
-  return json({ states, districts_by_state: districtsByState, counts_by_state: countsByState });
+  return json({ states, districts_by_state: districtsByState, counts_by_state: countsByState }, 200, PUBLIC_CACHE);
 }
 
 async function nearbyStations(env: Env, url: URL): Promise<Response> {
   const lat = numInRange(url.searchParams.get("lat"), -90, 90, "lat");
   const lon = numInRange(url.searchParams.get("lon"), -180, 180, "lon");
-  const radius = Math.min(200, Math.max(0.1, Number(url.searchParams.get("radius_km") ?? 25) || 25));
-  const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 30) || 30));
+  const radius = Math.min(100, Math.max(0.1, Number(url.searchParams.get("radius_km") ?? 25) || 25));
+  const limit = Math.min(50, Math.max(1, Math.floor(Number(url.searchParams.get("limit") ?? 30)) || 30));
   const b = bbox(lat, lon, radius);
   let sql = `SELECT * FROM charging_stations WHERE is_active = 1
              AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?`;
@@ -399,6 +450,10 @@ async function nearbyStations(env: Env, url: URL): Promise<Response> {
              WHERE c.station_id = charging_stations.id AND c.connector_type = ?)`;
     params.push(connectorType.toUpperCase());
   }
+  // Pre-limit in SQL by squared-degree distance so a dense city bbox never
+  // materialises thousands of rows in the Worker; haversine refines below.
+  sql += ` ORDER BY (latitude - ?) * (latitude - ?) + (longitude - ?) * (longitude - ?) LIMIT ?`;
+  params.push(lat, lat, lon, lon, limit * 4);
   const { results } = await env.DB.prepare(sql).bind(...params).all<Row>();
   const near = results
     .map((s) => ({ s, d: haversineKm(lat, lon, s.latitude, s.longitude) }))
@@ -406,7 +461,7 @@ async function nearbyStations(env: Env, url: URL): Promise<Response> {
     .sort((a, b2) => a.d - b2.d)
     .slice(0, limit);
   const loaded = await loadStationsWithRelations(env, near.map((x) => x.s));
-  return json(loaded.map((x, i) => stationOut(x.station, x.operator, x.connectors, near[i].d)));
+  return json(loaded.map((x, i) => stationOut(x.station, x.operator, x.connectors, near[i].d)), 200, PUBLIC_CACHE);
 }
 
 async function stationDetail(env: Env, id: string): Promise<Response> {
@@ -426,7 +481,7 @@ async function stationDetail(env: Env, id: string): Promise<Response> {
     nearby_amenities: amenities.map((x) => amenityOut(x.a, x.d)),
     source_records_count: sourceCount?.n ?? 0,
     is_stale: isStale,
-  });
+  }, 200, PUBLIC_CACHE);
 }
 
 async function analyticsOverview(env: Env): Promise<Response> {
@@ -484,7 +539,7 @@ async function analyticsOverview(env: Env): Promise<Response> {
         "Andhra Pradesh": 6.7, "Tamil Nadu": "6.00-9.00 (ToD)",
       },
     },
-  });
+  }, 200, "public, max-age=300, s-maxage=900, stale-while-revalidate=1800");
 }
 
 // ------------------------------------------------- users / prefs / inbox
@@ -647,6 +702,10 @@ function tripStopOut(stop: Row, station: Row | null, operator: Row | null,
     rated_power_kw: connector?.power_kw ?? stop.estimated_power_kw,
     effective_power_kw: stop.estimated_power_kw,
     verification_status: station?.verification_status ?? "unknown_or_stale",
+    verification_percent: verificationPercent(
+      station?.verification_status ?? "unknown_or_stale", station?.confidence_score),
+    is_verified: isVerifiedStatus(station?.verification_status ?? ""),
+    is_open_24_hours: isOpen24Hours(station?.opening_hours),
     availability_status: connector?.availability_status ?? "unknown",
     distance_from_origin_km: stop.distance_from_origin_km,
     detour_km: stop.detour_km,
@@ -678,7 +737,17 @@ async function tripDetailOut(env: Env, trip: Row) {
     loaded = await loadStationsWithRelations(env, results);
   }
   const byId = new Map(loaded.map((x) => [x.station.id, x]));
-  const { results: allAmenities } = await env.DB.prepare("SELECT * FROM amenities").all<Row>();
+  // Amenities only near the stops (was: whole amenities table per trip read).
+  const stopStations = loaded.map((x) => x.station);
+  let allAmenities: Row[] = [];
+  if (stopStations.length) {
+    const lats = stopStations.map((x) => x.latitude), lons = stopStations.map((x) => x.longitude);
+    const { results } = await env.DB.prepare(
+      `SELECT * FROM amenities WHERE latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ? LIMIT 1000`,
+    ).bind(Math.min(...lats) - 0.06, Math.max(...lats) + 0.06,
+           Math.min(...lons) - 0.06, Math.max(...lons) + 0.06).all<Row>();
+    allAmenities = results;
+  }
   const stopsOut = stops.map((stop) => {
     const entry = stop.station_id ? byId.get(stop.station_id) : undefined;
     const amenities = entry
@@ -736,15 +805,15 @@ async function planTripRoute(req: Request, env: Env, user: Row): Promise<Respons
   const vehicleRow = await getOwnedVehicle(env, user.id, uuidParam(String(body.vehicle_id)));
   const input = {
     originName: String(body.origin_name),
-    originLat: numInRange(body.origin_lat, 7.5, 20.5, "origin_lat"),
-    originLon: numInRange(body.origin_lon, 73.5, 85.5, "origin_lon"),
+    originLat: numInRange(body.origin_lat, INDIA.latMin, INDIA.latMax, "origin_lat"),
+    originLon: numInRange(body.origin_lon, INDIA.lonMin, INDIA.lonMax, "origin_lon"),
     destinationName: String(body.destination_name),
-    destinationLat: numInRange(body.destination_lat, 7.5, 20.5, "destination_lat"),
-    destinationLon: numInRange(body.destination_lon, 73.5, 85.5, "destination_lon"),
+    destinationLat: numInRange(body.destination_lat, INDIA.latMin, INDIA.latMax, "destination_lat"),
+    destinationLon: numInRange(body.destination_lon, INDIA.lonMin, INDIA.lonMax, "destination_lon"),
     startSoc: numInRange(body.start_soc_pct, 5, 100, "start_soc_pct"),
     targetSoc: numInRange(body.target_arrival_soc_pct ?? 20, 5, 90, "target_arrival_soc_pct"),
     reserveSoc: 0, maxStops: body.max_stops == null ? null
-      : Math.round(numInRange(body.max_stops, 0, 10, "max_stops")),
+      : Math.round(numInRange(body.max_stops, 0, 16, "max_stops")),
     maxDetourKm: numInRange(body.max_detour_km ?? 12, 1, 50, "max_detour_km"),
     preferFastDc: body.prefer_fast_dc !== false,
     preferredAmenities: Array.isArray(body.preferred_amenities)
@@ -765,9 +834,30 @@ async function planTripRoute(req: Request, env: Env, user: Row): Promise<Respons
     consumption_kwh_per_100km: vehicleRow.consumption_kwh_per_100km,
     charging_curve_json: parseJson(vehicleRow.charging_curve_json, null),
   };
+  // Corridor bbox only (origin/destination box expanded ~90km for routes
+  // that bow outside it, e.g. Mysuru-Mangaluru via Hassan) with hard LIMITs:
+  // the planner must never scan the whole pan-India station/amenity tables.
+  const pad = 0.85;
+  const latLo = Math.min(input.originLat, input.destinationLat) - pad;
+  const latHi = Math.max(input.originLat, input.destinationLat) + pad;
+  const lonLo = Math.min(input.originLon, input.destinationLon) - pad;
+  const lonHi = Math.max(input.originLon, input.destinationLon) + pad;
   const [{ results: stationRows }, { results: amenityRows }] = await Promise.all([
-    env.DB.prepare("SELECT * FROM charging_stations WHERE is_active = 1").all<Row>(),
-    env.DB.prepare("SELECT * FROM amenities").all<Row>(),
+    env.DB.prepare(
+      // Pan-India registry is mostly low-power LEV/AC points; planner only
+      // considers car-usable fast connectors so the LIMIT keeps useful stops.
+      `SELECT * FROM charging_stations WHERE is_active = 1
+       AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?
+       AND EXISTS (SELECT 1 FROM charging_connectors c
+                   WHERE c.station_id = charging_stations.id
+                     AND (c.power_kw >= 20
+                          OR (c.power_kw IS NULL AND charging_stations.charging_type IN ('DC_FAST','MIXED'))))
+       ORDER BY confidence_score DESC LIMIT 2500`,
+    ).bind(latLo, latHi, lonLo, lonHi).all<Row>(),
+    env.DB.prepare(
+      `SELECT * FROM amenities
+       WHERE latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ? LIMIT 3000`,
+    ).bind(latLo, latHi, lonLo, lonHi).all<Row>(),
   ]);
   const loaded = await loadStationsWithRelations(env, stationRows);
   const stations: StationRow[] = loaded.map((x) => ({
@@ -775,6 +865,8 @@ async function planTripRoute(req: Request, env: Env, user: Row): Promise<Respons
     district: x.station.district, state: x.station.state,
     latitude: x.station.latitude, longitude: x.station.longitude,
     verification_status: x.station.verification_status,
+    confidence_score: x.station.confidence_score,
+    opening_hours: x.station.opening_hours,
     operator: operatorOut(x.operator),
     connectors: x.connectors.map((c) => ({
       id: c.id, connector_type: c.connector_type, current_type: c.current_type,
@@ -814,6 +906,9 @@ async function planTripRoute(req: Request, env: Env, user: Row): Promise<Respons
       connector_type: s.connector.connector_type,
       rated_power_kw: s.connector.power_kw, effective_power_kw: round(s.effectiveKw, 2),
       verification_status: s.station.verification_status,
+      verification_percent: verificationPercent(s.station.verification_status, s.station.confidence_score),
+      is_verified: isVerifiedStatus(s.station.verification_status),
+      is_open_24_hours: isOpen24Hours(s.station.opening_hours),
       availability_status: s.connector.availability_status,
       distance_from_origin_km: round(s.alongKm, 2), detour_km: s.detourKm,
       arrival_soc_pct: round(s.arrivalSoc, 2), departure_soc_pct: round(s.departureSoc, 2),
@@ -977,8 +1072,8 @@ async function adminImportCsv(req: Request, env: Env, user: Row, url: URL): Prom
     try {
       const lat = Number(row.latitude), lon = Number(row.longitude);
       if (!row.name || !row.city) throw new Error("name and city are required");
-      if (!(lat >= 7.5 && lat <= 20.5 && lon >= 73.5 && lon <= 85.5))
-        throw new Error("coordinates outside South India bounds");
+      if (!(lat >= INDIA.latMin && lat <= INDIA.latMax && lon >= INDIA.lonMin && lon <= INDIA.lonMax))
+        throw new Error("coordinates outside India bounds");
       const sourceId = row.source_id ||
         `${row.name.toLowerCase()}_${lat.toFixed(5)}_${lon.toFixed(5)}`;
       const existing = await env.DB.prepare(
@@ -1107,14 +1202,15 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (method === "GET" && seg[0] === "stations" && seg.length === 2)
     return stationDetail(env, uuidParam(seg[1]));
   if (method === "GET" && p === "/operators") {
-    const { results } = await env.DB.prepare("SELECT * FROM operators ORDER BY name").all<Row>();
-    return json(results.map(operatorOut));
+    const { results } = await env.DB.prepare(
+      "SELECT * FROM operators ORDER BY name LIMIT 500").all<Row>();
+    return json(results.map(operatorOut), 200, PUBLIC_CACHE);
   }
   if (method === "GET" && seg[0] === "operators" && seg.length === 2) {
     const op = await env.DB.prepare("SELECT * FROM operators WHERE id = ?")
       .bind(uuidParam(seg[1])).first<Row>();
     if (!op) throw err(404, "Operator not found.");
-    return json(operatorOut(op));
+    return json(operatorOut(op), 200, PUBLIC_CACHE);
   }
   if (method === "GET" && p === "/amenities/nearby") {
     const lat = numInRange(url.searchParams.get("lat"), -90, 90, "lat");
@@ -1122,13 +1218,13 @@ async function route(req: Request, env: Env): Promise<Response> {
     const radius = Math.min(50, Math.max(0.1, Number(url.searchParams.get("radius_km") ?? 4) || 4));
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 20) || 20));
     const near = await nearbyAmenities(env, lat, lon, radius, url.searchParams.get("category"), limit);
-    return json(near.map((x) => amenityOut(x.a, x.d)));
+    return json(near.map((x) => amenityOut(x.a, x.d)), 200, PUBLIC_CACHE);
   }
   if (method === "GET" && p === "/vehicles/catalog") {
     const { results } = await env.DB.prepare(
-      "SELECT * FROM ev_vehicle_catalog ORDER BY manufacturer, model, variant",
+      "SELECT * FROM ev_vehicle_catalog ORDER BY manufacturer, model, variant LIMIT 500",
     ).all<Row>();
-    return json(results.map(catalogOut));
+    return json(results.map(catalogOut), 200, PUBLIC_CACHE);
   }
   if (method === "GET" && p === "/analytics/overview") return analyticsOverview(env);
 
@@ -1338,10 +1434,12 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (p === "/trips/plan" && method === "POST") return planTripRoute(req, env, user);
   if (p === "/trips" && method === "GET") {
     const savedOnly = url.searchParams.get("saved_only") === "true";
+    const limit = Math.min(100, Math.max(1,
+      Math.floor(Number(url.searchParams.get("limit") ?? 50)) || 50));
     const { results } = await env.DB.prepare(
       `SELECT * FROM trips WHERE user_id = ? ${savedOnly ? "AND is_saved = 1" : ""}
-       ORDER BY created_at DESC`,
-    ).bind(user.id).all<Row>();
+       ORDER BY created_at DESC LIMIT ?`,
+    ).bind(user.id, limit).all<Row>();
     return json(results.map(tripSummaryOut));
   }
   if (seg[0] === "trips" && seg.length === 2) {
@@ -1418,8 +1516,8 @@ async function adminRoute(req: Request, env: Env, user: Row, method: string,
   if (p === "/admin/stations" && method === "POST") {
     const body = await bodyJson(req);
     requireFields(body, ["name", "address", "city", "district", "latitude", "longitude", "source_id"]);
-    const lat = numInRange(body.latitude, 7.5, 20.5, "latitude");
-    const lon = numInRange(body.longitude, 73.5, 85.5, "longitude");
+    const lat = numInRange(body.latitude, INDIA.latMin, INDIA.latMax, "latitude");
+    const lon = numInRange(body.longitude, INDIA.lonMin, INDIA.lonMax, "longitude");
     const verification = body.verification_status ?? "location_verified";
     if (!VERIFICATION_STATUSES.includes(verification))
       throw err(422, "Invalid verification_status.");
@@ -1670,7 +1768,7 @@ export default {
       if (status === 500) console.error("Unhandled error:", e);
       return new Response(JSON.stringify({ detail }), {
         status,
-        headers: { "Content-Type": "application/json", ...cors },
+        headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store", ...cors },
       });
     }
   },
