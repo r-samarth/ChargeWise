@@ -59,7 +59,7 @@ export function LoginPage() {
       <div className="cw-card p-6 sm:p-8 space-y-5">
         <div className="space-y-1">
           <span className="cw-eyebrow">Welcome Back</span>
-          <h1 className="text-[28px] font-bold text-[#0F172A] leading-tight">
+          <h1 className="text-[32px] font-extrabold tracking-tight text-[#0F172A] leading-[1.05]">
             Sign in to ChargeWise
           </h1>
           <p className="text-[13.5px] text-[#475569]">
