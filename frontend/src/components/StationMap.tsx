@@ -1,15 +1,24 @@
 import L from "leaflet";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   MapContainer,
   Marker,
   Popup,
   TileLayer,
   useMap,
+  useMapEvents,
 } from "react-leaflet";
 import { Link } from "react-router-dom";
 import type { Station } from "../types/api";
-import { VerificationBadge } from "./VerificationBadge";
+import { OpeningHoursBadge, VerificationBadge, VerificationPercentBadge } from "./VerificationBadge";
+import { isHighConfidenceVerified } from "../lib/stationTrust";
+
+export interface MapBounds { minLat: number; maxLat: number; minLon: number; maxLon: number; }
+function ViewportWatcher({ onViewportChange }: { onViewportChange?: (b: MapBounds) => void }) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useMapEvents({ moveend: (e) => { if (!onViewportChange) return; if (timer.current) clearTimeout(timer.current); const b = e.target.getBounds(); timer.current = setTimeout(() => onViewportChange({ minLat: b.getSouth(), maxLat: b.getNorth(), minLon: b.getWest(), maxLon: b.getEast() }), 600); } });
+  return null;
+}
 
 function MapViewUpdater({ center, zoom }: { center: [number, number]; zoom: number }) {
   const map = useMap();
@@ -45,19 +54,24 @@ function makeClusterIcon(count: number) {
   });
 }
 
+function ZoomWatcher({ onZoom }: { onZoom: (z: number) => void }) { useMapEvents({ zoomend: (e) => onZoom(e.target.getZoom()) }); return null; }
+
 export function StationMap({
   stations,
   center = [13.2, 78.2],
   zoom = 6,
   height = "460px",
-  clusterThreshold = 45,
+  clusterThreshold = 30,
+  onViewportChange,
 }: {
   stations: Station[];
   center?: [number, number];
   zoom?: number;
   height?: string;
   clusterThreshold?: number;
+  onViewportChange?: (b: MapBounds) => void;
 }) {
+  const [mapZoom, setMapZoom] = useState(zoom);
   // Deterministic grid clustering when station count is dense (e.g., Bengaluru urban cluster)
   const displayItems = useMemo(() => {
     if (stations.length <= clusterThreshold) {
@@ -65,9 +79,8 @@ export function StationMap({
     }
     const buckets = new Map<string, Station[]>();
     for (const s of stations) {
-      const key = `${(Math.round(s.latitude * 12) / 12).toFixed(3)}_${(
-        Math.round(s.longitude * 12) / 12
-      ).toFixed(3)}`;
+      const grid = mapZoom <= 6 ? 2 : mapZoom <= 8 ? 6 : mapZoom <= 10 ? 20 : 60;
+      const key = `${(Math.round(s.latitude * grid) / grid).toFixed(3)}_${(Math.round(s.longitude * grid) / grid).toFixed(3)}`;
       const list = buckets.get(key) || [];
       list.push(s);
       buckets.set(key, list);
@@ -86,7 +99,7 @@ export function StationMap({
       }
     }
     return out;
-  }, [stations, clusterThreshold]);
+  }, [stations, clusterThreshold, mapZoom]);
 
   return (
     <div style={{ height }} className="w-full overflow-hidden rounded-[16px]">
@@ -104,6 +117,8 @@ export function StationMap({
           }
         />
         <MapViewUpdater center={center} zoom={zoom} />
+        <ViewportWatcher onViewportChange={(b) => { onViewportChange?.(b); }} />
+        <ZoomWatcher onZoom={setMapZoom} />
         {displayItems.map((item, idx) => {
           if (item.type === "cluster") {
             return (
@@ -136,10 +151,7 @@ export function StationMap({
           }
 
           const s = item.station;
-          const isVer =
-            s.verification_status === "operational_status_verified" ||
-            s.verification_status === "live_availability_confirmed" ||
-            s.verification_status === "location_verified";
+          const isVer = isHighConfidenceVerified(s.verification_status, s.confidence_score);
           const maxKw = Math.max(
             0,
             ...s.connectors.map((c) => c.power_kw || 0)
@@ -156,7 +168,7 @@ export function StationMap({
                   <p className="text-[#45474D] m-0">
                     {s.operator?.name || "Independent"} · {s.city}, {s.state}
                   </p>
-                  <VerificationBadge status={s.verification_status} />
+                  <div className="flex flex-wrap gap-1"><VerificationBadge status={s.verification_status} confidenceScore={s.confidence_score} /><VerificationPercentBadge confidenceScore={s.confidence_score} /><OpeningHoursBadge openingHours={s.opening_hours} /></div>
                   <div className="pt-[4px]">
                     <Link
                       to={`/stations/${s.id}`}
