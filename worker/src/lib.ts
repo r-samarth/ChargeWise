@@ -69,10 +69,14 @@ function curvePowerAtSoc(soc: number, peakKw: number, curve: CurvePoint[] | null
       }
     }
   }
-  if (soc < 55) return peakKw * 0.94;
-  if (soc < 80) return peakKw * 0.68;
-  if (soc < 92) return peakKw * 0.34;
-  return peakKw * 0.16;
+  // Realistic CCCV taper: near-peak to ~50%, gentle roll-off to the 80%
+  // sweet spot, then a steep taper so charging past ~85% is rarely worth it.
+  if (soc < 50) return peakKw * 0.96;
+  if (soc < 70) return peakKw * 0.78;
+  if (soc < 80) return peakKw * 0.58;
+  if (soc < 90) return peakKw * 0.32;
+  if (soc < 95) return peakKw * 0.18;
+  return peakKw * 0.10;
 }
 
 export function chargingMinutes(opts: {
@@ -253,13 +257,92 @@ export function dedupeDecision(
   return { status: "new_station", stationId: null, score: bestScore, breakdown };
 }
 
+// Minutes-equivalent planner penalty per stop by verification status. Listed /
+// stale stations must lose to a verified station even if somewhat faster or
+// closer, so these are deliberately larger than a typical detour difference.
 export const VERIFICATION_PENALTY: Record<string, number> = {
   live_availability_confirmed: 0,
-  operational_status_verified: 2,
-  location_verified: 8,
-  listed: 22,
-  unknown_or_stale: 35,
+  operational_status_verified: 3,
+  location_verified: 12,
+  listed: 40,
+  unknown_or_stale: 65,
+  temporarily_unavailable: 999,
 };
+
+// --- verification % + 24h (single source of truth for API + planner) ---
+// A station can never display a higher % than its verification status earns,
+// whatever confidence_score an import wrote. Unverified (listed/stale) caps
+// at 55/35 so the UI can show a low % and no verified badge.
+export const VERIFICATION_CEILING_PCT: Record<string, number> = {
+  live_availability_confirmed: 98,
+  operational_status_verified: 92,
+  location_verified: 80,
+  listed: 78, // govt-registry/OSM listed, not live-verified; no verified badge
+  unknown_or_stale: 35,
+  temporarily_unavailable: 20,
+};
+const VERIFICATION_DEFAULT_PCT: Record<string, number> = {
+  live_availability_confirmed: 95,
+  operational_status_verified: 88,
+  location_verified: 72,
+  listed: 60,
+  unknown_or_stale: 30,
+  temporarily_unavailable: 15,
+};
+export const VERIFIED_STATUSES = new Set([
+  "live_availability_confirmed", "operational_status_verified", "location_verified",
+]);
+export function verificationPercent(
+  status: string, confidenceScore?: number | null,
+): number {
+  const ceiling = VERIFICATION_CEILING_PCT[status] ?? 35;
+  let pct = VERIFICATION_DEFAULT_PCT[status] ?? 30;
+  if (confidenceScore != null && Number.isFinite(confidenceScore)) {
+    // Accept 0-1 (stored) or 0-100 (some imports) without double-scaling.
+    pct = confidenceScore > 1 ? confidenceScore : confidenceScore * 100;
+  }
+  return Math.round(Math.max(0, Math.min(ceiling, pct)));
+}
+export const isVerifiedStatus = (status: string): boolean => VERIFIED_STATUSES.has(status);
+
+/** True ONLY when opening_hours explicitly says round-the-clock. Never infer
+ * 24h from operator, verification status, or a late closing time. */
+export function isOpen24Hours(openingHours: string | null | undefined): boolean {
+  if (!openingHours) return false;
+  const h = openingHours.toLowerCase().replace(/[\u2013\u2014]/g, "-");
+  return (
+    /\b24\s*[x\/]\s*7\b/.test(h) ||
+    /\b24\s*hours?\b/.test(h) ||
+    /\bopen\s+24\b/.test(h) ||
+    /\b00:00\s*-\s*(24:00|23:59)\b/.test(h) ||
+    /\b0:00\s*-\s*24:00\b/.test(h)
+  );
+}
+
+// --- planner stop economics (pure, unit-tested) ---
+export const MIN_CHARGE_SOC_PCT = 28; // minimum useful top-up at a stop
+export const STOP_PENALTY_MIN = 18;   // plug-in, queue risk, exit/rejoin highway
+export const MAX_DEPARTURE_SOC = 92;  // beyond this CCCV taper is punitive
+export const HARD_MAX_DEPARTURE_SOC = 95;
+
+/** Departure SOC for an intermediate stop: at least the 80% sweet spot, at
+ * least arrival+MIN_CHARGE_SOC_PCT, and enough for the next leg — capped so
+ * we never sit through the deep taper unless the next gap truly requires it. */
+export function plannedDepartureSoc(arrivalSoc: number, neededSoc: number): number {
+  const want = Math.max(80, arrivalSoc + MIN_CHARGE_SOC_PCT, neededSoc);
+  const cap = neededSoc > MAX_DEPARTURE_SOC ? HARD_MAX_DEPARTURE_SOC : MAX_DEPARTURE_SOC;
+  return Math.min(cap, Math.max(arrivalSoc, want));
+}
+/** Minutes-equivalent penalty for a stop that adds too little charge. Zero
+ * when the increment is useful; steep below it so search prefers charging
+ * more at an earlier/later stop or skipping this stop entirely. */
+export function tinyTopUpPenaltyMin(arrivalSoc: number, departureSoc: number): number {
+  const added = departureSoc - arrivalSoc;
+  if (added >= MIN_CHARGE_SOC_PCT) return 0;
+  if (added <= 0.5) return 240; // a stop that adds nothing is never a plan
+  if (added >= 20) return (MIN_CHARGE_SOC_PCT - added) * 1; // acceptable, mildly discouraged
+  return 8 + (20 - added) * 5; // genuinely tiny top-up: strongly discouraged
+}
 
 export function parseJson<T>(value: unknown, fallback: T): T {
   if (value == null) return fallback;
