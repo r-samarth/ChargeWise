@@ -92,10 +92,14 @@ export function StationsExplorerPage() {
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
-      <div className="cw-page-hero space-y-3">
-        <span className="cw-pill" style={{background:"rgba(255,255,255,.14)",color:"#a7f3d0"}}>⚡ 29,682 stations · 36 states &amp; UTs</span>
-        <h1 className="text-[32px] sm:text-[44px] font-extrabold leading-[1.05] tracking-tight">Every charger in India.<br/><span className="cw-gradient-text">One honest map.</span></h1>
-        <p className="text-[15px] text-blue-100 max-w-[640px]">Filter by state, district, operator, connector and trust tier. Verification % is shown plainly — listed is never dressed up as verified. Stations load one page at a time for stability.</p>
+      <div className="space-y-1.5">
+        <span className="cw-eyebrow">Pan-India Registry &amp; Trust Filter</span>
+        <h1 className="text-[28px] sm:text-[34px] font-bold text-[#0F172A] leading-tight">
+          India Charging Station Explorer
+        </h1>
+        <p className="text-[15px] text-[#475569]">
+          Filter across every Indian state and UT by district, operator, connector, and trust tier. Stations load one page at a time.
+        </p>
       </div>
 
       {/* Quick State Filter Pills */}
