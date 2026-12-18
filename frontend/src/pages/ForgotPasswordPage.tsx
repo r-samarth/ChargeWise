@@ -40,7 +40,7 @@ export function ForgotPasswordPage() {
       <div className="cw-card p-6 sm:p-8 space-y-5">
         <div className="space-y-1">
           <span className="cw-eyebrow">Account Recovery</span>
-          <h1 className="text-[32px] font-extrabold tracking-tight text-[#0F172A] leading-[1.05]">Reset password</h1>
+          <h1 className="text-[28px] font-bold text-[#0F172A] leading-tight">Reset password</h1>
           <p className="text-[13.5px] text-[#475569]">
             Firebase Authentication will send a password reset link to your email.
           </p>
