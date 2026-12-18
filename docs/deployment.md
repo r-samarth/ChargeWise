@@ -24,34 +24,24 @@ If a limit is ever hit, requests fail until midnight UTC — there is **no
 surprise billing on the free plan**. Upgrade path (only if Sam chooses):
 Workers Paid lifts CPU/request caps; the same Worker+D1 code runs unchanged.
 
-**CI/CD (`.github/workflows/ci-cd.yml`):** every PR/push runs Worker
-typecheck + unit tests + local D1 migrate/seed smoke test + wrangler dry-run
-and frontend tests/build. Every push to `main` additionally: ensures the D1
-database exists, applies migrations, re-seeds reference data (idempotent),
-deploys the Worker, and smoke-tests `/health`.
+**Auto-deploy (Cloudflare Workers Builds, no GitHub Actions):** connect
+the existing Worker once in Cloudflare dashboard -> Workers & Pages ->
+chargewise-api -> Settings -> Builds -> Connect -> GitHub -> select
+r-samarth/ChargeWise, production branch `main`, root directory `worker`,
+build command `npm run typecheck && npm test`, deploy command
+`npx wrangler d1 migrations apply chargewise --remote && npx wrangler deploy`.
+Every push to `main` then builds, tests and deploys the Worker
+automatically. Frontend auto-deploys via Vercel Git integration.
+GitHub Actions is intentionally not used.
 
-**One-time setup (Sam):**
-1. GitHub repo Settings → Secrets and variables → Actions:
-   - Secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare dashboard → My Profile →
-     API Tokens → "Edit Cloudflare Workers" template),
-     `CLOUDFLARE_ACCOUNT_ID`.
-   - Variable: `FIREBASE_PROJECT_ID` = the real Firebase project id
-     (same value as Vercel's `VITE_FIREBASE_PROJECT_ID`).
-   - Optional secret `FIREBASE_SERVICE_ACCOUNT_JSON` — only enables deleting
-     the Firebase Auth user on account deletion; everything else is keyless.
-2. Merge the PR to `main`. First deploy creates D1 `chargewise`, seeds
-   298 stations / 28 operators / 51 catalog / 37 amenities, and publishes
-   `https://chargewise-api.samarthr.workers.dev`.
-3. Verify `/health`, station list, sign-in, vehicle + trip plan on the
-   workers.dev URL.
-4. Cutover: set Vercel `VITE_API_BASE_URL` to
-   `https://chargewise-api.samarthr.workers.dev/api/v1`, redeploy
-   frontend, then update the fallback in `frontend/src/lib/api.ts`.
-5. Observe, then retire the Render web service. **Data note:** reference
-   data is re-seeded into D1; existing Postgres users/vehicles/trips and
-   Firestore preferences/notifications are NOT auto-migrated — export/import
-   them before retiring Render/Postgres if they matter, and check the free
-   Render Postgres expiry before deleting anything.
+**Production status:** Worker + D1 are live at
+https://chargewise-api.samarthr.workers.dev (298 stations seeded,
+FIREBASE_PROJECT_ID pinned in worker/wrangler.jsonc), and the Vercel
+frontend already points at the Worker API. Render remains fallback only.
+**Data note:** reference data is re-seeded into D1; existing Postgres
+users/vehicles/trips and Firestore preferences/notifications are NOT
+auto-migrated - export/import them before retiring Render/Postgres if
+they matter, and check free Render Postgres expiry before deleting.
 
 **Local dev:** `cd worker && npm install && npm run db:migrate:local &&
 npm run db:seed:local && npm run dev`.
