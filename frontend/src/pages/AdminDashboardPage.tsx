@@ -180,7 +180,7 @@ export function AdminDashboardPage() {
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
       <div className="space-y-1.5">
         <span className="cw-pill cw-pill-verified">Admin RBAC Enforced</span>
-        <h1 className="text-[32px] sm:text-[42px] font-extrabold tracking-tight text-[#0F172A] leading-[1.05]">
+        <h1 className="text-[28px] sm:text-[34px] font-bold text-[#0F172A] leading-tight">
           Infrastructure Data Curation & Quality
         </h1>
       </div>
@@ -253,7 +253,7 @@ export function AdminDashboardPage() {
               {overview.stations_by_state && overview.stations_by_state.length > 0 && (
                 <div className="cw-card p-5">
                   <h2 className="text-[16px] font-bold text-[#0F172A] mb-3">
-                    Stations by State (Pan-India)
+                    Stations by State (South India)
                   </h2>
                   <div style={{ width: "100%", height: 280 }}>
                     <ResponsiveContainer>
