@@ -124,7 +124,7 @@ describe("ChargeWise Frontend Flows", () => {
       })
     );
     renderWithAuth("/stations");
-    expect(await screen.findByText(/India Charging Station Explorer/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Every charger in India/i)).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /Tamil Nadu/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Kerala/i })).toBeInTheDocument();
   });
@@ -286,7 +286,7 @@ describe("ChargeWise Frontend Flows", () => {
     );
 
     renderWithAuth("/plan", { firebaseUser: makeFakeUser() });
-    expect(await screen.findByText(/Smart EV Trip Planner/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Plan the drive/i)).toBeInTheDocument();
     expect(await screen.findByText(/Family Nexon/i)).toBeInTheDocument();
 
     const user = userEvent.setup();
