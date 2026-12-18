@@ -23,11 +23,11 @@ export function SavedJourneysPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <span className="cw-eyebrow">Bookmarks</span>
-          <h1 className="text-[28px] sm:text-[34px] font-bold text-[#0F172A] leading-tight">
+          <h1 className="text-[32px] sm:text-[42px] font-extrabold tracking-tight text-[#0F172A] leading-[1.05]">
             Saved Journeys
           </h1>
           <p className="text-[15px] text-[#475569]">
-            Revisit your bookmarked South India EV routes and charging stop plans.
+            Revisit your bookmarked pan-India EV routes and charging stop plans.
           </p>
         </div>
         <Link to="/plan" className="cw-btn-primary shrink-0">
