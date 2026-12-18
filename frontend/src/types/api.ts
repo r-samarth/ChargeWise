@@ -164,6 +164,9 @@ export interface TripStop {
   rated_power_kw: number;
   effective_power_kw: number;
   verification_status: string;
+  confidence_score?: number | null;
+  opening_hours?: string | null;
+  state?: string | null;
   availability_status: string;
   distance_from_origin_km: number;
   detour_km: number;
@@ -183,6 +186,7 @@ export interface TripStop {
     connector_type: string;
     power_kw: number;
     verification_status: string;
+    confidence_score?: number | null;
   }>;
   is_backup: boolean;
 }
