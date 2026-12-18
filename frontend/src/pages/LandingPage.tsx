@@ -4,11 +4,14 @@ import { Link } from "react-router-dom";
 import { StationMap } from "../components/StationMap";
 import { apiRequest } from "../lib/api";
 import type { StationList } from "../types/api";
+import { INDIA_CENTER, LANDING_PREVIEW_SIZE } from "../constants/indiaStates";
 
 export function LandingPage() {
-  const { data: stationData } = useQuery({
-    queryKey: ["landing-stations"],
-    queryFn: () => apiRequest<StationList>("/stations?page_size=320"),
+  // Preview only: one small page, never the whole registry (stability on free tier).
+  const { data: stationData, isLoading, error, refetch } = useQuery({
+    queryKey: ["landing-stations-preview"],
+    queryFn: ({ signal }) => apiRequest<StationList>(`/stations?page=1&page_size=${LANDING_PREVIEW_SIZE}`, { signal }),
+    staleTime: 5 * 60_000,
   });
 
   const stations = stationData?.items || [];
@@ -20,23 +23,23 @@ export function LandingPage() {
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-6 space-y-5">
           <span className="cw-pill cw-pill-accent">
-            South India EV Intelligence · KA · TN · KL · AP · TS · PY
+            Pan-India EV Intelligence · Go farther. Charge smarter.
           </span>
-          <h1 className="text-[36px] sm:text-[50px] font-bold tracking-[-0.03em] text-[#0F172A] leading-[1.08]">
-            Plan EV journeys across South India with verified charging trust.
+          <h1 className="text-[32px] sm:text-[50px] font-bold tracking-[-0.03em] text-[#0F172A] leading-[1.08]">
+            Plan EV journeys across India with verified charging trust.
           </h1>
           <p className="text-[16px] leading-[1.6] text-[#334155] max-w-[540px]">
             ChargeWise replaces range anxiety and unverified maps with connector-aware routing,
-            Western &amp; Eastern Ghats elevation energy math, family-friendly stop amenities, and transparent station provenance across all southern states.
+            Ghat elevation energy math, family-friendly stop amenities, and transparent station provenance — unverified stations are labelled as such, never dressed up as verified.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link to="/plan" className="cw-btn-primary">
-              <span>Plan South India Route</span>
+              <span>Plan a Route</span>
               <ArrowRight size={16} aria-hidden="true" />
             </Link>
             <Link to="/stations" className="cw-btn-secondary">
               <Compass size={16} aria-hidden="true" />
-              <span>Explore South India Stations</span>
+              <span>Explore Stations</span>
             </Link>
           </div>
           <div className="cw-card-muted px-4 py-3 text-[13px] text-[#475569] leading-relaxed">
@@ -48,17 +51,25 @@ export function LandingPage() {
           <div className="flex items-center justify-between gap-3 px-1">
             <div className="space-y-0.5">
               <p className="text-[14px] font-semibold text-[#0F172A]">
-                Live South India Station Map
+                Station Map Preview
               </p>
               <p className="text-[12px] text-[#64748B] cw-num">
-                Showing {stations.length} of {totalStations} mapped stations across Karnataka, Tamil Nadu, Kerala, AP, Telangana &amp; Puducherry
+                {isLoading ? "Loading a small preview…" : `Previewing ${stations.length} of ${totalStations} mapped stations — the explorer loads page by page, not all at once`}
               </p>
             </div>
             <Link to="/stations" className="cw-pill cw-pill-accent hover:opacity-90 transition-opacity">
               Full Explorer
             </Link>
           </div>
-          <StationMap stations={stations} center={[13.2, 78.2]} zoom={6} height="350px" />
+          {error ? (
+            <div className="cw-card-muted p-4 text-[13px] text-[#475569]">Could not load the station preview. <button type="button" className="font-semibold text-[#1D4ED8] underline" onClick={() => void refetch()}>Retry</button></div>
+          ) : isLoading ? (
+            <div className="h-[300px] sm:h-[350px] rounded-[16px] bg-slate-200/60 animate-pulse" aria-busy="true" aria-label="Loading station map preview" />
+          ) : stations.length === 0 ? (
+            <div className="cw-card-muted p-4 text-[13px] text-[#475569]">No stations returned yet. Try the explorer in a moment.</div>
+          ) : (
+            <StationMap stations={stations} center={INDIA_CENTER} zoom={5} height="350px" />
+          )}
         </div>
       </section>
 
@@ -81,7 +92,7 @@ export function LandingPage() {
             <ShieldCheck size={20} aria-hidden="true" />
           </span>
           <h2 className="text-[18px] font-bold text-[#0F172A]">
-            6-State Verification Policy
+            Pan-India Verification Policy
           </h2>
           <p className="text-[14.5px] leading-relaxed text-[#475569]">
             Distinguishes listed registry entries from operational verified stations. Unknown status is never labeled available.
@@ -104,7 +115,7 @@ export function LandingPage() {
       {/* Signature Corridors */}
       <section className="cw-card-highlight p-6 sm:p-9 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
         <div className="space-y-2 max-w-[740px]">
-          <span className="cw-eyebrow">Interstate Highway Corridors Covered</span>
+          <span className="cw-eyebrow">Highway Corridors Covered</span>
           <h2 className="text-[24px] sm:text-[28px] font-bold text-[#0F172A] leading-tight">
             NH-44 · NH-48 · NH-16 · NH-65 · NH-66 · NH-544 · NH-275 · Ooty &amp; Munnar Ghats
           </h2>
