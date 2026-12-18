@@ -39,7 +39,7 @@ export function VehiclesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <span className="cw-eyebrow">3D Garage Profiles</span>
-          <h1 className="text-[28px] sm:text-[34px] font-bold text-[#0F172A] leading-tight">
+          <h1 className="text-[32px] sm:text-[42px] font-extrabold tracking-tight text-[#0F172A] leading-[1.05]">
             Your EV Garage
           </h1>
           <p className="text-[15px] text-[#475569]">
