@@ -195,7 +195,7 @@ export function VehicleFormPage() {
             <Sparkles size={13} aria-hidden="true" />
             <span>3D Indian EV Showroom</span>
           </span>
-          <h1 className="text-[28px] sm:text-[34px] font-bold text-[#0F172A] leading-tight">
+          <h1 className="text-[32px] sm:text-[42px] font-extrabold tracking-tight text-[#0F172A] leading-[1.05]">
             {isEdit ? "Edit EV" : "Add an Electric Vehicle"}
           </h1>
           <p className="text-[15px] text-[#475569]">
