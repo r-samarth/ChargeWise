@@ -9,9 +9,9 @@ ChargeWise is a production-minded EV charging discovery, verification, and deter
 ## Architecture Overview
 
 1. **Identity:** **Firebase Authentication** (Email/Password, Google Sign-In, Email Verification, Password Reset, Custom Claims RBAC). No passwords are stored in PostgreSQL or Firestore.
-2. **Authoritative Spatial & Relational Store:** **PostgreSQL 16 + PostGIS 3.4** (`charging_stations`, `charging_connectors`, `operators`, `station_source_records`, `vehicles`, `ev_vehicle_catalog`, `amenities`, `trips`, `trip_stops`, `sync_outbox`, `audit_logs`).
-3. **User-Facing Preferences & Inbox:** **Cloud Firestore** (`users/{uid}`, `settings/preferences`, `notifications`, `activity`, `tripUpdates`) synchronized idempotently via a PostgreSQL transactional outbox (`sync_outbox`) and locked down via `firestore.rules`.
-4. **Backend:** **FastAPI (Python 3.13)**, SQLAlchemy 2, GeoAlchemy2, Alembic, Pydantic v2, Firebase Admin SDK, OSRM routing + Open-Meteo Ghat elevation integration + deterministic corridor fallback.
+2. **Authoritative Store:** **Cloudflare D1 (SQLite, free tier)** (`charging_stations`, `charging_connectors`, `operators`, `station_source_records`, `vehicles`, `ev_vehicle_catalog`, `amenities`, `trips`, `trip_stops`, `user_preferences`, `notifications`, `activity`, `audit_logs`). Nearby search uses a lat/lon bbox prefilter + haversine instead of PostGIS.
+3. **User-Facing Preferences & Inbox:** stored in **D1** (`user_preferences`, `notifications`, `activity`); Firebase is used for Authentication only, with ID tokens verified in the Worker via Google JWKS.
+4. **Backend:** **TypeScript Cloudflare Worker (FREE plan)** in `worker/` — same `/api/v1` contract, OSRM routing + Open-Meteo Ghat elevation integration + deterministic corridor fallback, GitHub Actions CI/CD deploying production on every push to `main`. The previous FastAPI/Postgres/Render stack in `backend/` remains as fallback until cutover is verified (see `docs/deployment.md`).
 5. **Frontend:** **React 19 + Vite + TypeScript**, Tailwind CSS + Google Antigravity Design System tokens (`docs/design-system.md`), TanStack Query, Zustand, React Hook Form + Zod, Leaflet maps, and Recharts.
 6. **DAV Academic Analytics:** Six reproducible, executed Jupyter notebooks (`notebooks/01`–`06`) analyzing real Karnataka OSM/verified stations and VAHAN EV registration data.
 
@@ -21,7 +21,8 @@ ChargeWise is a production-minded EV charging discovery, verification, and deter
 
 ```text
 ChargeWise/
-├── backend/              # FastAPI API, Alembic migrations, deterministic trip engine, pytest suite
+├── worker/               # Cloudflare Workers (free) + D1 backend, migrations, seed, unit tests
+├── backend/              # Legacy FastAPI API (Render fallback), Alembic migrations, pytest suite
 ├── frontend/             # React + Vite + TypeScript app, Leaflet maps, Vitest suite
 ├── notebooks/            # 6 executed DAV notebooks (EDA, Viz, Stats, Chronological ML, K-Means)
 ├── data/                 # Raw OSM/VAHAN datasets & cleaned analytical exports
