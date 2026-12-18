@@ -2,7 +2,7 @@ import { auth } from "./firebase";
 
 const configuredApiBase = import.meta.env.VITE_API_BASE_URL?.trim();
 const defaultApiBase = import.meta.env.PROD
-  ? "https://chargewise-6p9m.onrender.com/api/v1"
+  ? "https://chargewise-api.samarthr.workers.dev/api/v1"
   : "http://localhost:8001/api/v1";
 const API_BASE = (configuredApiBase || defaultApiBase).replace(/\/$/, "");
 
@@ -30,9 +30,10 @@ export async function apiRequest<T>(
     body?: unknown;
     authRequired?: boolean;
     formData?: FormData;
+    signal?: AbortSignal;
   } = {}
 ): Promise<T> {
-  const { method = "GET", body, authRequired = false, formData } = options;
+  const { method = "GET", body, authRequired = false, formData, signal } = options;
   const authHeader = await getBearerHeader();
   if (authRequired && !authHeader.Authorization) {
     throw new ApiError(401, "You must be signed in to access this resource.");
@@ -48,8 +49,9 @@ export async function apiRequest<T>(
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, { method, headers, body: fetchBody });
+    res = await fetch(`${API_BASE}${path}`, { method, headers, body: fetchBody, signal });
   } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
     if (error instanceof TypeError) {
       throw new ApiError(
         0,
