@@ -163,7 +163,7 @@ export function StationMap({
               icon={makeStationIcon(isVer, maxKw > 0 ? `${Math.round(maxKw)}` : "⚡")}
             >
               <Popup>
-                <div className="text-[13px] min-w-[200px] space-y-[6px]">
+                <div className="text-[13px] w-[min(240px,70vw)] space-y-[6px]">
                   <p className="font-semibold text-[#121317] m-0">{s.name}</p>
                   <p className="text-[#45474D] m-0">
                     {s.operator?.name || "Independent"} · {s.city}, {s.state}
@@ -172,7 +172,7 @@ export function StationMap({
                   <div className="pt-[4px]">
                     <Link
                       to={`/stations/${s.id}`}
-                      className="cw-btn-primary py-[5px] px-[12px] text-[12px]"
+                      className="cw-btn-primary min-h-[44px] px-[16px] text-[13px]"
                       style={{ color: "#FFFFFF" }}
                     >
                       View station
