@@ -3,7 +3,7 @@ import { ExternalLink, MapPin, Navigation, Phone } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { StationMap } from "../components/StationMap";
 import { StatusAlert } from "../components/StatusAlert";
-import { AvailabilityBadge, VerificationBadge } from "../components/VerificationBadge";
+import { AvailabilityBadge, OpeningHoursBadge, VerificationBadge, VerificationPercentBadge } from "../components/VerificationBadge";
 import { apiRequest } from "../lib/api";
 import type { StationDetail } from "../types/api";
 
@@ -43,7 +43,9 @@ export function StationDetailsPage() {
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <VerificationBadge status={station.verification_status} />
+            <VerificationBadge status={station.verification_status} confidenceScore={station.confidence_score} />
+            <VerificationPercentBadge confidenceScore={station.confidence_score} />
+            <OpeningHoursBadge openingHours={station.opening_hours} />
             <span className="cw-pill cw-pill-accent cw-num">
               Confidence {Math.round(station.confidence_score * 100)}% · {station.source_records_count} source record(s)
             </span>
@@ -114,7 +116,7 @@ export function StationDetailsPage() {
               <div className="cw-card-muted p-3.5 space-y-0.5">
                 <span className="text-[#64748B] text-[12px] block">Opening hours</span>
                 <strong className="text-[#0F172A] font-semibold">
-                  {station.opening_hours || "Information unavailable"}
+                  {station.opening_hours || "Hours unknown"}
                 </strong>
               </div>
               <div className="cw-card-muted p-3.5 space-y-0.5">
