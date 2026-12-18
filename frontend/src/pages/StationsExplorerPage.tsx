@@ -1,22 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { StationMap } from "../components/StationMap";
+import { StationMap, type MapBounds } from "../components/StationMap";
 import { StatusAlert } from "../components/StatusAlert";
-import { AvailabilityBadge, VerificationBadge } from "../components/VerificationBadge";
-import { SOUTH_INDIA_STATE_CENTERS } from "../constants/southIndiaPlaces";
+import { AvailabilityBadge, OpeningHoursBadge, VerificationBadge, VerificationPercentBadge } from "../components/VerificationBadge";
+import { INDIA_STATES, STATIONS_PAGE_SIZE, stateViewport } from "../constants/indiaStates";
 import { apiRequest } from "../lib/api";
 import type { Operator, StationList, StationRegions } from "../types/api";
 
-const FALLBACK_STATES = [
-  "Karnataka",
-  "Tamil Nadu",
-  "Kerala",
-  "Andhra Pradesh",
-  "Telangana",
-  "Puducherry",
-];
+// Every state/UT is selectable even before stations exist there (honest empty state).
+const FALLBACK_STATES = INDIA_STATES.map((s) => s.name);
 
 export function StationsExplorerPage() {
   const [q, setQ] = useState("");
@@ -27,19 +21,26 @@ export function StationsExplorerPage() {
   const [minPower, setMinPower] = useState("");
   const [verification, setVerification] = useState("");
   const [page, setPage] = useState(1);
+  const [debouncedQ, setDebouncedQ] = useState("");
+  const [pendingBounds, setPendingBounds] = useState<MapBounds | null>(null);
+  const [appliedBounds, setAppliedBounds] = useState<MapBounds | null>(null);
+  useEffect(() => { const id = setTimeout(() => { setDebouncedQ(q.trim()); setPage(1); }, 350); return () => clearTimeout(id); }, [q]);
 
   const { data: operators = [] } = useQuery({
     queryKey: ["operators"],
-    queryFn: () => apiRequest<Operator[]>("/operators"),
+    queryFn: ({ signal }) => apiRequest<Operator[]>("/operators", { signal }),
+    staleTime: 5 * 60_000,
   });
 
   const { data: regions } = useQuery({
     queryKey: ["station-regions"],
-    queryFn: () => apiRequest<StationRegions>("/stations/regions"),
+    queryFn: ({ signal }) => apiRequest<StationRegions>("/stations/regions", { signal }),
+    staleTime: 5 * 60_000,
   });
 
-  const availableStates = useMemo(
-    () => (regions?.states.length ? regions.states : FALLBACK_STATES),
+  const availableStates = FALLBACK_STATES;
+  const statesWithStations = useMemo(
+    () => availableStates.filter((s) => (regions?.counts_by_state?.[s] ?? 0) > 0),
     [regions]
   );
 
@@ -56,7 +57,7 @@ export function StationsExplorerPage() {
   }, [regions, stateFilter]);
 
   const queryParams = new URLSearchParams();
-  if (q) queryParams.set("q", q);
+  if (debouncedQ) queryParams.set("q", debouncedQ);
   if (stateFilter) queryParams.set("state", stateFilter);
   if (district) queryParams.set("district", district);
   if (operator) queryParams.set("operator", operator);
@@ -64,16 +65,24 @@ export function StationsExplorerPage() {
   if (minPower) queryParams.set("min_power_kw", minPower);
   if (verification) queryParams.set("verification_status", verification);
   queryParams.set("page", String(page));
-  queryParams.set("page_size", "320");
+  queryParams.set("page_size", String(STATIONS_PAGE_SIZE));
+  // Viewport (bbox) fetch: backend honoring min/max lat/lon returns only this area.
+  if (appliedBounds) {
+    queryParams.set("min_lat", appliedBounds.minLat.toFixed(5));
+    queryParams.set("max_lat", appliedBounds.maxLat.toFixed(5));
+    queryParams.set("min_lon", appliedBounds.minLon.toFixed(5));
+    queryParams.set("max_lon", appliedBounds.maxLon.toFixed(5));
+  }
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["stations", queryParams.toString()],
-    queryFn: () => apiRequest<StationList>(`/stations?${queryParams.toString()}`),
+    queryFn: ({ signal }) => apiRequest<StationList>(`/stations?${queryParams.toString()}`, { signal }),
+    placeholderData: keepPreviousData,
   });
+  const clearFilters = () => { setQ(""); setStateFilter(""); setDistrict(""); setOperator(""); setConnectorType(""); setMinPower(""); setVerification(""); setAppliedBounds(null); setPendingBounds(null); setPage(1); };
 
   const stations = data?.items || [];
-  const mapConfig =
-    SOUTH_INDIA_STATE_CENTERS[stateFilter || "ALL"] || SOUTH_INDIA_STATE_CENTERS.ALL;
+  const mapConfig = stateViewport(stateFilter);
 
   const handleStateSelect = (nextState: string) => {
     setStateFilter(nextState);
@@ -84,17 +93,17 @@ export function StationsExplorerPage() {
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
       <div className="space-y-1.5">
-        <span className="cw-eyebrow">South India Registry &amp; Trust Filter</span>
+        <span className="cw-eyebrow">Pan-India Registry &amp; Trust Filter</span>
         <h1 className="text-[28px] sm:text-[34px] font-bold text-[#0F172A] leading-tight">
-          South India Charging Station Explorer
+          India Charging Station Explorer
         </h1>
         <p className="text-[15px] text-[#475569]">
-          Filter across Karnataka, Tamil Nadu, Kerala, Andhra Pradesh, Telangana, and Puducherry by state, district, operator, connector, and trust tier.
+          Filter across every Indian state and UT by district, operator, connector, and trust tier. Stations load one page at a time.
         </p>
       </div>
 
       {/* Quick State Filter Pills */}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by state">
+      <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Filter by state">
         <button
           type="button"
           onClick={() => handleStateSelect("")}
@@ -104,14 +113,14 @@ export function StationsExplorerPage() {
               : "cw-btn-secondary !py-1.5 !px-3.5"
           }
         >
-          All South India
+          All India
           {regions?.counts_by_state && (
             <span className="ml-1 cw-num opacity-80">
               ({Object.values(regions.counts_by_state).reduce((a, b) => a + b, 0)})
             </span>
           )}
         </button>
-        {availableStates.map((st) => (
+        {statesWithStations.map((st) => (
           <button
             key={st}
             type="button"
@@ -143,10 +152,7 @@ export function StationsExplorerPage() {
             className="cw-input !pl-10"
             placeholder="Search city, highway, station, or state..."
             value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
-            }}
+onChange={(e) => setQ(e.target.value)}
           />
           <Search
             size={16}
@@ -155,6 +161,10 @@ export function StationsExplorerPage() {
           />
         </div>
 
+        <select aria-label="Filter by state or union territory" className="cw-input" value={stateFilter} onChange={(e) => handleStateSelect(e.target.value)}>
+          <option value="">All States &amp; UTs</option>
+          {availableStates.map((st) => (<option key={st} value={st}>{st}{regions?.counts_by_state?.[st] ? ` (${regions.counts_by_state[st]})` : ""}</option>))}
+        </select>
         <select
           aria-label="Filter by district"
           className="cw-input"
@@ -228,7 +238,7 @@ export function StationsExplorerPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13.5px] font-medium text-[#475569] cw-num">
-          {data ? `Showing ${stations.length} of ${data.total} matching stations` : "Loading..."}
+          {data ? `Showing ${stations.length} of ${data.total} matching stations (page ${page})${isFetching ? " · updating…" : ""}` : "Loading…"}
         </p>
         <div className="flex items-center gap-2.5">
           <label htmlFor="minPower" className="text-[13px] font-medium text-[#475569]">
@@ -257,27 +267,29 @@ export function StationsExplorerPage() {
           title="Could not load stations"
           message={(error as Error).message}
           variant="error"
+          action={<button type="button" className="cw-btn-secondary" onClick={() => void refetch()}>Retry</button>}
         />
       )}
 
       {/* Map */}
       <div className="cw-card p-3.5">
-        <StationMap
-          stations={stations}
-          center={mapConfig.center}
-          zoom={mapConfig.zoom}
-          height="440px"
-        />
+        <StationMap stations={stations} center={mapConfig.center} zoom={mapConfig.zoom} height="440px" onViewportChange={setPendingBounds} />
+        <div className="flex flex-wrap items-center gap-2 pt-3">
+          <button type="button" className="cw-btn-secondary !py-1.5 !px-3.5" disabled={!pendingBounds} onClick={() => { setAppliedBounds(pendingBounds); setPage(1); }}>Search this map area</button>
+          {appliedBounds && <button type="button" className="cw-btn-secondary !py-1.5 !px-3.5" onClick={() => { setAppliedBounds(null); setPage(1); }}>Clear map area</button>}
+          <span className="text-[12px] text-[#64748B]">Pan/zoom, then search the visible area — results stay paginated.</span>
+        </div>
       </div>
 
       {/* Station Cards */}
       {isLoading ? (
-        <div className="cw-card p-6 text-[#475569]">Loading stations...</div>
-      ) : stations.length === 0 ? (
-        <div className="cw-card p-9 text-center">
-          <p className="text-[15px] text-[#475569]">
-            No stations matched your filters. Try clearing state, district, or connector filters.
-          </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" aria-busy="true" aria-label="Loading stations">
+          {Array.from({ length: 6 }).map((_, i) => (<div key={i} className="cw-card p-5 space-y-3"><div className="h-5 w-2/3 rounded bg-slate-200/70 animate-pulse" /><div className="h-4 w-full rounded bg-slate-200/60 animate-pulse" /><div className="h-4 w-1/2 rounded bg-slate-200/60 animate-pulse" /></div>))}
+        </div>
+      ) : stations.length === 0 && !error ? (
+        <div className="cw-card p-9 text-center space-y-3">
+          <p className="text-[15px] text-[#475569]">No stations matched{stateFilter ? ` in ${stateFilter}` : ""} yet. Coverage is expanding across India — try another state or clear filters.</p>
+          <button type="button" className="cw-btn-secondary" onClick={clearFilters}>Clear all filters</button>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -288,7 +300,9 @@ export function StationsExplorerPage() {
             >
               <div className="space-y-2.5">
                 <div className="flex flex-wrap gap-1.5">
-                  <VerificationBadge status={s.verification_status} />
+                  <VerificationBadge status={s.verification_status} confidenceScore={s.confidence_score} />
+                  <VerificationPercentBadge confidenceScore={s.confidence_score} />
+                  <OpeningHoursBadge openingHours={s.opening_hours} />
                   <AvailabilityBadge
                     status={s.connectors[0]?.availability_status || "unknown"}
                   />
@@ -310,7 +324,7 @@ export function StationsExplorerPage() {
 
               <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200/75">
                 <span className="text-[12px] text-[#64748B] truncate">
-                  {s.pricing_verified && s.pricing_info ? s.pricing_info : "Pricing unverified"}
+                  {s.pricing_verified && s.pricing_info ? s.pricing_info : "Pricing unknown / unverified"}
                 </span>
                 <Link to={`/stations/${s.id}`} className="cw-btn-primary !py-1.5 !px-3.5 shrink-0">
                   Details
