@@ -12,7 +12,8 @@ import {
 } from "recharts";
 import { StatusAlert } from "../components/StatusAlert";
 import { TripRouteMap } from "../components/TripRouteMap";
-import { AvailabilityBadge, VerificationBadge } from "../components/VerificationBadge";
+import { AvailabilityBadge, OpeningHoursBadge, VerificationBadge, VerificationPercentBadge } from "../components/VerificationBadge";
+import { isLowVerification } from "../lib/stationTrust";
 import { apiRequest } from "../lib/api";
 import { useTripStore } from "../store/tripStore";
 import type { TripPlanResponse } from "../types/api";
@@ -214,6 +215,9 @@ export function TripResultsPage() {
         </div>
       </div>
 
+      {trip.stops.some((s) => isLowVerification(s.verification_status, s.confidence_score)) && (
+        <StatusAlert title="Some stops are low-verification" message="Stops marked low-verification are listed but not strongly corroborated. Check the operator app or call ahead, and keep a backup stop in mind." variant="error" />
+      )}
       {/* Charging Stops Breakdown */}
       <section className="space-y-4">
         <h2 className="text-[22px] font-bold text-[#0F172A]">
@@ -233,7 +237,9 @@ export function TripResultsPage() {
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="cw-pill cw-pill-accent cw-num">Stop #{stop.stop_order}</span>
-                    <VerificationBadge status={stop.verification_status} />
+                    <VerificationBadge status={stop.verification_status} confidenceScore={stop.confidence_score} />
+                    <VerificationPercentBadge confidenceScore={stop.confidence_score} />
+                    {stop.opening_hours !== undefined && <OpeningHoursBadge openingHours={stop.opening_hours} />}
                     <AvailabilityBadge status={stop.availability_status} />
                   </div>
                   <h3 className="text-[20px] font-bold text-[#0F172A]">
@@ -288,6 +294,13 @@ export function TripResultsPage() {
                 </div>
               </div>
 
+              <div aria-label={`Charge from ${stop.arrival_soc_pct}% to ${stop.departure_soc_pct}%`} className="space-y-1">
+                <div className="flex justify-between text-[12px] text-[#64748B] cw-num"><span>Arrive {stop.arrival_soc_pct}%</span><span>Charge ~{stop.estimated_charge_minutes} min</span><span>Depart {stop.departure_soc_pct}%</span></div>
+                <div className="relative h-2.5 rounded-full bg-slate-200/80 overflow-hidden"><div className="absolute inset-y-0 bg-[#2563EB]/85 rounded-full" style={{ left: `${stop.arrival_soc_pct}%`, width: `${Math.max(0, stop.departure_soc_pct - stop.arrival_soc_pct)}%` }} /></div>
+              </div>
+              {isLowVerification(stop.verification_status, stop.confidence_score) && (
+                <p className="cw-card-muted px-3.5 py-2.5 text-[13px] text-[#92400E]">Low-verification stop — confirm in the operator app before relying on it; consider an alternative below.</p>
+              )}
               <p className="text-[14px] text-[#334155]">
                 <strong className="text-[#0F172A]">Why recommended:</strong> {stop.selection_reason}
               </p>
@@ -393,7 +406,7 @@ export function TripResultsPage() {
                         to={`/stations/${alt.station_id}`}
                         className="cw-pill hover:border-[#2563EB] hover:text-[#1D4ED8] transition-colors cw-num"
                       >
-                        {alt.name} ({alt.power_kw} kW · {alt.city})
+                        {alt.name} ({alt.power_kw} kW · {alt.city} · {alt.verification_status.replace(/_/g, " ")})
                       </Link>
                     ))}
                   </div>
