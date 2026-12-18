@@ -84,7 +84,7 @@
 
   body {
     margin: 0;
-    min-height: 100vh;
+    min-height: 100dvh;
     background-color: #EDF3FC;
     background-image:
       radial-gradient(circle at 10% 8%, rgba(59, 130, 246, 0.16) 0%, transparent 42%),
@@ -356,4 +356,30 @@
   border: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow: 0 14px 30px -8px rgba(15, 23, 42, 0.16);
   color: var(--ink-950);
+}
+
+/* Mobile UX layer (360-430px): touch targets, iOS zoom, safe areas, perf */
+@media (max-width: 767px) {
+  body { background-attachment: scroll; font-size: 15px; }
+  /* 16px prevents iOS Safari auto-zoom on focus; 48px comfortable touch */
+  .cw-input, input, select, textarea { font-size: 16px !important; min-height: 48px; }
+  input[type="checkbox"], input[type="radio"] { min-height: auto; width: 22px; height: 22px; accent-color: var(--blue-600); }
+  input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--blue-600); }
+  /* WCAG/Apple 44px minimum touch targets, incl. small !py-* buttons */
+  .cw-btn-primary, .cw-btn-secondary { min-height: 44px; }
+  button, a[role="button"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  /* Cheaper glass on phones: less GPU blur jank while scrolling */
+  .cw-card, .cw-card-muted, .cw-card-highlight, .cw-glass-nav { backdrop-filter: blur(12px) saturate(160%); -webkit-backdrop-filter: blur(12px) saturate(160%); }
+  .cw-card-interactive:hover { transform: none; }
+  /* Leaflet: thumb-sized zoom, popup never wider than screen */
+  .leaflet-bar a { width: 40px !important; height: 40px !important; line-height: 40px !important; font-size: 20px !important; }
+  .leaflet-popup-content { max-width: calc(100vw - 72px); margin: 12px 14px; }
+  .leaflet-container { touch-action: pan-x pan-y; }
+  img, svg, video { max-width: 100%; }
+}
+.cw-bottom-nav { padding-bottom: env(safe-area-inset-bottom); }
+.cw-main-pad { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+@media (min-width: 1024px) { .cw-main-pad { padding-bottom: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
