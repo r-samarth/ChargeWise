@@ -5,22 +5,17 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { StatusAlert } from "../components/StatusAlert";
 import { Vehicle3DThumbnail } from "../components/Vehicle3DModel";
 import {
-  POPULAR_SOUTH_INDIA_CORRIDORS,
-  SOUTH_INDIA_PLACES,
-  type SouthIndiaPlace,
-} from "../constants/southIndiaPlaces";
+  INDIA_PLACES,
+  INDIA_PLACE_STATE_ORDER,
+  POPULAR_INDIA_CORRIDORS,
+  type IndiaPlace,
+} from "../constants/indiaPlaces";
 import { apiRequest } from "../lib/api";
 import { useTripStore } from "../store/tripStore";
 import type { TripPlanResponse, Vehicle } from "../types/api";
 
-const STATE_ORDER = [
-  "Karnataka",
-  "Tamil Nadu",
-  "Kerala",
-  "Andhra Pradesh",
-  "Telangana",
-  "Puducherry",
-] as const;
+// Karnataka first, then South India, then all other states/UTs present.
+const STATE_ORDER = INDIA_PLACE_STATE_ORDER;
 
 const AMENITY_CHOICES = [
   { id: "restaurant", label: "Restaurants" },
@@ -71,8 +66,8 @@ export function TripPlannerPage() {
   }, [vehicles, params, vehicleId]);
 
   const placesByState = useMemo(() => {
-    const map: Record<string, SouthIndiaPlace[]> = {};
-    for (const p of SOUTH_INDIA_PLACES) {
+    const map: Record<string, IndiaPlace[]> = {};
+    for (const p of INDIA_PLACES) {
       map[p.state] = map[p.state] || [];
       map[p.state].push(p);
     }
@@ -80,7 +75,7 @@ export function TripPlannerPage() {
   }, []);
 
   const handlePlaceChange = (kind: "origin" | "dest", name: string) => {
-    const found = SOUTH_INDIA_PLACES.find((p) => p.name === name);
+    const found = INDIA_PLACES.find((p) => p.name === name);
     if (kind === "origin") {
       setOriginPlace(name);
       if (found) {
@@ -161,12 +156,12 @@ export function TripPlannerPage() {
   return (
     <div className="max-w-[980px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
       <div className="space-y-1.5">
-        <span className="cw-pill cw-pill-accent">Deterministic South India Optimizer</span>
+        <span className="cw-pill cw-pill-accent">Deterministic Pan-India Optimizer</span>
         <h1 className="text-[28px] sm:text-[34px] font-bold text-[#0F172A] leading-tight">
           Smart EV Trip Planner
         </h1>
         <p className="text-[15px] text-[#475569]">
-          Plans connector-compatible routes across South India with Western &amp; Eastern Ghats elevation adjustments and family-friendly charging stops.
+          Plans connector-compatible routes across India — all 36 states and UTs — with elevation-aware estimates and family-friendly charging stops.
         </p>
       </div>
 
@@ -225,13 +220,13 @@ export function TripPlannerPage() {
           )}
         </div>
 
-        {/* Quick South India Corridor Presets */}
+        {/* Quick pan-India corridor presets */}
         <div className="space-y-2">
           <span className="block text-[12.5px] font-semibold text-[#475569]">
-            Popular South India EV Corridors
+            Popular EV Corridors across India
           </span>
           <div className="flex flex-wrap gap-2">
-            {POPULAR_SOUTH_INDIA_CORRIDORS.map((c) => {
+            {POPULAR_INDIA_CORRIDORS.map((c) => {
               const active = originPlace === c.origin && destPlace === c.destination;
               return (
                 <button
@@ -257,7 +252,7 @@ export function TripPlannerPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="originPlace" className="block text-[13px] font-semibold text-[#1E293B] mb-1.5">
-              Origin (South India)
+              Origin (India)
             </label>
             <select
               id="originPlace"
@@ -279,7 +274,7 @@ export function TripPlannerPage() {
 
           <div>
             <label htmlFor="destPlace" className="block text-[13px] font-semibold text-[#1E293B] mb-1.5">
-              Destination (South India)
+              Destination (India)
             </label>
             <select
               id="destPlace"
