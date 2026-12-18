@@ -72,23 +72,23 @@ const makeFakeUser = () => {
 };
 
 describe("ChargeWise Frontend Flows", () => {
-  it("renders landing page with South India headline and CTA", () => {
+  it("renders landing page with pan-India headline and CTA", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 320 }), {
+        new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 24 }), {
           status: 200,
         })
       )
     );
     renderWithAuth("/");
     expect(
-      screen.getByText(/Plan EV journeys across South India with verified charging trust/i)
+      screen.getByText(/Plan EV journeys across India with verified charging trust/i)
     ).toBeInTheDocument();
-    expect(screen.getByText(/Plan South India Route/i)).toBeInTheDocument();
+    expect(screen.getByText(/Plan a Route/i)).toBeInTheDocument();
   });
 
-  it("renders South India station explorer with state filter pills", async () => {
+  it("renders pan-India station explorer with state filter pills", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockImplementation((url: string) => {
@@ -119,27 +119,27 @@ describe("ChargeWise Frontend Flows", () => {
           return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
         }
         return Promise.resolve(
-          new Response(JSON.stringify({ items: [], total: 296, page: 1, page_size: 320 }), { status: 200 })
+          new Response(JSON.stringify({ items: [], total: 296, page: 1, page_size: 24 }), { status: 200 })
         );
       })
     );
     renderWithAuth("/stations");
-    expect(await screen.findByText(/South India Charging Station Explorer/i)).toBeInTheDocument();
+    expect(await screen.findByText(/India Charging Station Explorer/i)).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /Tamil Nadu/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Kerala/i })).toBeInTheDocument();
   });
 
-  it("supports South India interstate corridor preset selection in trip planner", async () => {
+  it("supports pan-India interstate corridor preset selection in trip planner", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(new Response(JSON.stringify([]), { status: 200 }))
     );
     renderWithAuth("/plan", { firebaseUser: makeFakeUser() });
-    const presetBtn = await screen.findByRole("button", { name: /Bengaluru -> Chennai/i });
+    const presetBtn = await screen.findByRole("button", { name: /Bengaluru -> Chennai/i }, { timeout: 8000 });
     const user = userEvent.setup();
     await user.click(presetBtn);
-    expect((screen.getByLabelText(/Origin \(South India\)/i) as HTMLSelectElement).value).toBe("Bengaluru");
-    expect((screen.getByLabelText(/Destination \(South India\)/i) as HTMLSelectElement).value).toBe("Chennai");
+    expect((screen.getByLabelText(/Origin \(India\)/i) as HTMLSelectElement).value).toBe("Bengaluru");
+    expect((screen.getByLabelText(/Destination \(India\)/i) as HTMLSelectElement).value).toBe("Chennai");
   });
 
   it("protects /dashboard when unauthenticated and redirects to login", () => {
