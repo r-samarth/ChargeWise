@@ -2,6 +2,7 @@ import {
   Bell,
   Car,
   Compass,
+  Home,
   LayoutDashboard,
   LogOut,
   Map as MapIcon,
@@ -126,7 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <button
             type="button"
-            className="lg:hidden cw-btn-secondary !p-2"
+            className="lg:hidden cw-btn-secondary !p-2 min-w-[44px] min-h-[44px]"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((v) => !v)}
@@ -145,7 +146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.to}
                 to={item.to}
                 onClick={() => setMobileOpen(false)}
-                className="px-3.5 py-2.5 rounded-2xl text-[15px] font-medium text-[#0F172A] hover:bg-[#DBEAFE]/60"
+                className="px-3.5 py-3 min-h-[48px] flex items-center rounded-2xl text-[15px] font-medium text-[#0F172A] hover:bg-[#DBEAFE]/60"
               >
                 {item.label}
               </Link>
@@ -194,11 +195,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      <main id="main-content" className="flex-1">
+      <main id="main-content" className="flex-1 cw-main-pad">
         {children}
       </main>
 
-      <footer className="mt-16 border-t border-white/80 bg-white/60 backdrop-blur-xl">
+      {/* Mobile bottom navigation (thumb zone, safe-area aware) */}
+      <nav aria-label="Mobile bottom navigation" className="cw-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-40 cw-glass-nav border-t border-white/80">
+        <div className="grid grid-cols-5">
+          {[
+            { to: "/", label: "Home", icon: Home, end: true },
+            { to: "/stations", label: "Stations", icon: Compass, end: false },
+            { to: firebaseUser ? "/plan" : "/login", label: "Plan trip", icon: MapIcon, end: false },
+            { to: firebaseUser ? "/vehicles" : "/register", label: firebaseUser ? "Vehicles" : "Join", icon: Car, end: false },
+            { to: firebaseUser ? "/profile" : "/login", label: firebaseUser ? "Profile" : "Sign in", icon: UserIcon, end: false },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink key={item.label} to={item.to} end={item.end} onClick={() => setMobileOpen(false)}
+                className={({ isActive }) => `flex flex-col items-center justify-center gap-0.5 min-h-[60px] py-2 text-[11px] font-semibold ${isActive ? "text-[#1D4ED8]" : "text-[#64748B]"}`}>
+                <Icon size={21} aria-hidden="true" />
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
+        </div>
+      </nav>
+
+      <footer className="mt-16 pb-24 lg:pb-0 border-t border-white/80 bg-white/60 backdrop-blur-xl">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[13px] text-[#475569]">
           <div className="space-y-1">
             <p className="font-semibold text-[#0F172A]">
@@ -209,13 +232,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </p>
           </div>
           <div className="flex flex-wrap gap-5 font-medium text-[#334155]">
-            <Link to="/stations" className="hover:text-[#2563EB] transition-colors">
+            <Link to="/stations" className="hover:text-[#2563EB] transition-colors inline-flex items-center min-h-[44px]">
               Station Explorer
             </Link>
-            <Link to="/plan" className="hover:text-[#2563EB] transition-colors">
+            <Link to="/plan" className="hover:text-[#2563EB] transition-colors inline-flex items-center min-h-[44px]">
               Trip Planner
             </Link>
-            <Link to="/trip-history" className="hover:text-[#2563EB] transition-colors">
+            <Link to="/trip-history" className="hover:text-[#2563EB] transition-colors inline-flex items-center min-h-[44px]">
               Trip History
             </Link>
           </div>
