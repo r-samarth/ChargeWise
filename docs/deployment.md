@@ -1,13 +1,71 @@
 # Deployment & Production Operations Guide — ChargeWise
 
+
+## 0. Cloudflare FREE-plan backend (current)
+
+The complete backend runs on **Cloudflare Workers Free + D1** — no paid
+Cloudflare features, no Containers. The FastAPI/Postgres/Render stack remains
+in the repo as fallback until cutover is verified (see checklist below).
+
+**Free-tier ceilings (official Cloudflare docs, Dec 2026):**
+
+| Resource | Free limit | ChargeWise headroom |
+|---|---|---|
+| Workers requests | 100,000/day | ~3,300 API calls/hour sustained |
+| Workers CPU | 10 ms/request | Worker bundle ~107 KiB; public reads are indexed SQL + JSON. Trip planning is the heaviest endpoint (OSRM/elevation waits don't count as CPU) |
+| Workers memory / size | 128 MB / 64 MiB | Bundle is ~0.1 MiB |
+| Subrequests | 50/request | Planner uses <=3 external fetches; D1 queries are batched |
+| D1 rows read | 5,000,000/day | Station list page = ~50 rows; full planner scan ~700 rows |
+| D1 rows written | 100,000/day | Writes are user/admin actions only; seed is one-off idempotent |
+| D1 storage | 5 GB total (500 MB/db) | Seeded DB is a few MB |
+| KV (unused) | 100k reads/day, 1 GB | Not needed; D1 + Cache API headroom is enough |
+
+If a limit is ever hit, requests fail until midnight UTC — there is **no
+surprise billing on the free plan**. Upgrade path (only if Sam chooses):
+Workers Paid lifts CPU/request caps; the same Worker+D1 code runs unchanged.
+
+**CI/CD (`.github/workflows/ci-cd.yml`):** every PR/push runs Worker
+typecheck + unit tests + local D1 migrate/seed smoke test + wrangler dry-run
+and frontend tests/build. Every push to `main` additionally: ensures the D1
+database exists, applies migrations, re-seeds reference data (idempotent),
+deploys the Worker, and smoke-tests `/health`.
+
+**One-time setup (Sam):**
+1. GitHub repo Settings → Secrets and variables → Actions:
+   - Secrets: `CLOUDFLARE_API_TOKEN` (Cloudflare dashboard → My Profile →
+     API Tokens → "Edit Cloudflare Workers" template),
+     `CLOUDFLARE_ACCOUNT_ID`.
+   - Variable: `FIREBASE_PROJECT_ID` = the real Firebase project id
+     (same value as Vercel's `VITE_FIREBASE_PROJECT_ID`).
+   - Optional secret `FIREBASE_SERVICE_ACCOUNT_JSON` — only enables deleting
+     the Firebase Auth user on account deletion; everything else is keyless.
+2. Merge the PR to `main`. First deploy creates D1 `chargewise`, seeds
+   298 stations / 28 operators / 51 catalog / 37 amenities, and publishes
+   `https://chargewise-api.samarthr.workers.dev`.
+3. Verify `/health`, station list, sign-in, vehicle + trip plan on the
+   workers.dev URL.
+4. Cutover: set Vercel `VITE_API_BASE_URL` to
+   `https://chargewise-api.samarthr.workers.dev/api/v1`, redeploy
+   frontend, then update the fallback in `frontend/src/lib/api.ts`.
+5. Observe, then retire the Render web service. **Data note:** reference
+   data is re-seeded into D1; existing Postgres users/vehicles/trips and
+   Firestore preferences/notifications are NOT auto-migrated — export/import
+   them before retiring Render/Postgres if they matter, and check the free
+   Render Postgres expiry before deleting anything.
+
+**Local dev:** `cd worker && npm install && npm run db:migrate:local &&
+npm run db:seed:local && npm run dev`.
+
+---
+
 ## 1. Recommended Production Topology
 
 | Component | Hosting Provider | Persistent Data / Responsibility |
 |---|---|---|
 | **Frontend (React + Vite)** | **Vercel** | Static SPA edge distribution + SPA fallback rewrite (`frontend/vercel.json`) |
-| **Backend API (FastAPI)** | **Render** (Web Service via `backend/Dockerfile`) | Stateless Python 3.13 REST API + trip engine + Firebase Admin SDK |
-| **Primary Relational/Spatial DB** | **Managed PostgreSQL + PostGIS** (Neon, Supabase, AWS RDS, or Render Postgres with PostGIS enabled) | Stations, connectors, operators, vehicles, trips, amenities, outbox, audit logs |
-| **Identity & User-Facing Store** | **Firebase Authentication + Cloud Firestore (`asia-south1`)** | Auth sessions, custom claims, user preferences, notifications, activity feed |
+| **Backend API (TypeScript Worker)** | **Cloudflare Workers FREE plan** (`worker/`) | REST API + trip engine; Firebase ID tokens verified via Google JWKS (no Admin SDK) |
+| **Primary DB** | **Cloudflare D1 (SQLite, free tier)** | Stations, connectors, operators, vehicles, trips, amenities, preferences, notifications, activity, audit logs. PostGIS `ST_DWithin` replaced by bbox prefilter + haversine |
+| **Identity** | **Firebase Authentication** | Auth sessions + custom claims only. Preferences/notifications/activity moved to D1 (API still returns `firestoreAvailable: true` for frontend compatibility) |
 
 *Never use ephemeral container storage for PostgreSQL data.*
 

@@ -1,0 +1,72 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  bestConnector, chargingMinutes, dedupeDecision, haversineKm, legEnergyKwh,
+  normalizeOperatorName, sequenceRatio,
+} from "../src/lib.ts";
+
+test("haversine Mysuru -> Mangaluru ~170km straight line", () => {
+  const d = haversineKm(12.2958, 76.6394, 12.9141, 74.856);
+  assert.ok(d > 180 && d < 220, `got ${d}`);
+});
+
+test("leg energy flat vs climb vs regen", () => {
+  const flat = legEnergyKwh({ distanceKm: 100, consumptionKwhPer100km: 15 });
+  assert.equal(flat, 15);
+  const climb = legEnergyKwh({ distanceKm: 100, consumptionKwhPer100km: 15, elevationGainM: 1000 });
+  assert.ok(climb > flat);
+  const regen = legEnergyKwh({ distanceKm: 100, consumptionKwhPer100km: 15, elevationLossM: 1000 });
+  assert.ok(regen < flat && regen >= flat * 0.55);
+});
+
+test("charging taper: 20->80% at 60kW on 42.5kWh", () => {
+  const { minutes, energyKwh } = chargingMinutes({
+    usableKwh: 42.5, fromSoc: 20, toSoc: 80, peakKw: 60,
+  });
+  assert.equal(energyKwh, 25.5);
+  assert.ok(minutes > 25 && minutes < 45, `got ${minutes}`);
+  assert.equal(chargingMinutes({ usableKwh: 42.5, fromSoc: 80, toSoc: 80, peakKw: 60 }).minutes, 0);
+});
+
+test("best connector prefers DC and caps at vehicle max", () => {
+  const vehicle = {
+    connector_types: ["CCS2", "TYPE_2"], max_ac_power_kw: 7.2, max_dc_power_kw: 60,
+    usable_battery_kwh: 42.5, consumption_kwh_per_100km: 13.5, charging_curve_json: null,
+  };
+  const best = bestConnector([
+    { id: "1", connector_type: "TYPE_2", current_type: "AC", power_kw: 22, operational_status: "operational", availability_status: "unknown" },
+    { id: "2", connector_type: "CCS2", current_type: "DC", power_kw: 120, operational_status: "operational", availability_status: "unknown" },
+    { id: "3", connector_type: "CCS2", current_type: "DC", power_kw: 240, operational_status: "out_of_service", availability_status: "unknown" },
+  ], vehicle, true);
+  assert.equal(best.connector.id, "2");
+  assert.equal(best.effectiveKw, 60);
+});
+
+test("operator normalization", () => {
+  assert.equal(normalizeOperatorName("Tata Power EZ Charge"), "tata-power");
+  assert.equal(normalizeOperatorName("Jio-bp pulse"), "jio-bp");
+  assert.equal(normalizeOperatorName(null), "");
+});
+
+test("sequence ratio sanity", () => {
+  assert.equal(sequenceRatio("zeon mysuru", "zeon mysuru"), 1);
+  assert.ok(sequenceRatio("zeon mysuru", "zeon mysore") > 0.8);
+  assert.ok(sequenceRatio("zeon", "statiq") < 0.5);
+});
+
+test("dedupe matched / pending / new thresholds", () => {
+  const cand = [{
+    id: "s1", name: "Zeon Charging Mall of Mysore", address: "Mall of Mysore, Mysuru",
+    latitude: 12.2978, longitude: 76.6646, operator_slug: "zeon",
+  }];
+  const matched = dedupeDecision(
+    { name: "Zeon Charging — Mall of Mysore", operatorName: "Zeon", address: "Mall of Mysore, Mysuru", latitude: 12.2979, longitude: 76.6647 },
+    cand,
+  );
+  assert.equal(matched.status, "matched");
+  const far = dedupeDecision(
+    { name: "Statiq Highway", operatorName: "Statiq", address: "NH 275", latitude: 12.5, longitude: 76.9 },
+    cand,
+  );
+  assert.equal(far.status, "new_station");
+});

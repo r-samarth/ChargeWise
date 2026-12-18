@@ -34,3 +34,7 @@ ui-debug.log
 .ipynb_checkpoints/
 *.log
 .DS_Store
+
+# Cloudflare Worker
+.wrangler/
+.dev.vars

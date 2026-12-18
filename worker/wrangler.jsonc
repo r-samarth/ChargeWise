@@ -1,0 +1,25 @@
+{
+  // ChargeWise API — Cloudflare Workers FREE plan + D1 (no paid features).
+  // database_id is filled in by CI (worker/scripts/ensure-d1.sh) or by
+  // `wrangler d1 create chargewise` locally; the placeholder keeps the
+  // config valid for dry-runs/typechecks before the database exists.
+  "name": "chargewise-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "vars": {
+    "APP_ENV": "production",
+    "FIREBASE_PROJECT_ID": "chargewise-7e46f",
+    "OSRM_BASE_URL": "https://router.project-osrm.org",
+    "OPEN_METEO_ELEVATION_URL": "https://api.open-meteo.com/v1/elevation"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "chargewise",
+      "database_id": "a320cbf6-90ed-4f6f-9003-7479508fe1b5",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": { "enabled": true }
+}
