@@ -56,6 +56,18 @@ async def unhandled_exception_handler(_: Request, exc: Exception) -> JSONRespons
     )
 
 
+@app.get("/", tags=["Health"])
+def root() -> dict:
+    """Return a lightweight landing response for the public API URL."""
+    return {
+        "name": "ChargeWise API",
+        "status": "running",
+        "api_base": "/api/v1",
+        "health": "/health",
+        "docs": "/docs",
+    }
+
+
 @app.get("/health", tags=["Health"])
 def health_check() -> dict:
     pg_ok, postgis_ok, db_err = check_database_health()
