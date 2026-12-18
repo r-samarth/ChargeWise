@@ -66,7 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Zap size={16} aria-hidden="true" />
               </span>
               <span>ChargeWise</span>
-              <span className="hidden sm:inline-flex cw-pill cw-pill-accent">South India</span>
+              <span className="hidden sm:inline-flex cw-pill cw-pill-accent">Pan-India</span>
             </Link>
 
             <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1.5">
@@ -202,10 +202,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[13px] text-[#475569]">
           <div className="space-y-1">
             <p className="font-semibold text-[#0F172A]">
-              ChargeWise — South India EV Charging Intelligence
+              ChargeWise — Go farther. Charge smarter.
             </p>
             <p className="text-[#64748B]">
-              Verified station provenance & deterministic trip planning. Live charger occupancy is never fabricated.
+              Verified station provenance & deterministic trip planning across India. Live charger occupancy is never fabricated.
             </p>
           </div>
           <div className="flex flex-wrap gap-5 font-medium text-[#334155]">
@@ -219,6 +219,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               Trip History
             </Link>
           </div>
+          <p className="text-[12px] text-[#94A3B8]">Built by Sam · <a className="hover:text-[#2563EB]" href="https://github.com/r-samarth/ChargeWise" target="_blank" rel="noreferrer">Open source</a></p>
         </div>
       </footer>
     </div>
