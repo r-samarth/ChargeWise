@@ -63,11 +63,11 @@ export function RegisterPage() {
       <div className="cw-card p-6 sm:p-8 space-y-5">
         <div className="space-y-1">
           <span className="cw-eyebrow">Get Started</span>
-          <h1 className="text-[28px] font-bold text-[#0F172A] leading-tight">
+          <h1 className="text-[32px] font-extrabold tracking-tight text-[#0F172A] leading-[1.05]">
             Create your ChargeWise account
           </h1>
           <p className="text-[13.5px] text-[#475569]">
-            Secured by Firebase Authentication. Save EVs and plan South India journeys.
+            Secured by Firebase Authentication. Save EVs and plan pan-India journeys.
           </p>
         </div>
 
