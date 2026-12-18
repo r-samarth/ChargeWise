@@ -155,14 +155,10 @@ export function TripPlannerPage() {
 
   return (
     <div className="max-w-[980px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
-      <div className="space-y-1.5">
-        <span className="cw-pill cw-pill-accent">Deterministic Pan-India Optimizer</span>
-        <h1 className="text-[28px] sm:text-[34px] font-bold text-[#0F172A] leading-tight">
-          Smart EV Trip Planner
-        </h1>
-        <p className="text-[15px] text-[#475569]">
-          Plans connector-compatible routes across India — all 36 states and UTs — with elevation-aware estimates and family-friendly charging stops.
-        </p>
+      <div className="cw-page-hero space-y-3">
+        <span className="cw-pill" style={{background:"rgba(255,255,255,.14)",color:"#a7f3d0"}}>🗺️ Kashmir to Kanyakumari · No tiny top-ups</span>
+        <h1 className="text-[32px] sm:text-[44px] font-extrabold leading-[1.05] tracking-tight">Plan the drive.<br/><span className="cw-gradient-text">We plan the charging.</span></h1>
+        <p className="text-[15px] text-blue-100 max-w-[640px]">Connector-compatible routes across all 36 states and UTs, elevation-aware energy math, meaningful charging stops — never a silly 10% splash — and family-friendly amenities.</p>
       </div>
 
       {!loadingVehicles && vehicles.length === 0 && (
