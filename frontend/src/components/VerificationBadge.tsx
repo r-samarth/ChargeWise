@@ -6,6 +6,7 @@ import {
   MapPin,
   Radio,
 } from "lucide-react";
+import { hoursLabel, isHighConfidenceVerified, isOpen24x7, verificationPercent } from "../lib/stationTrust";
 
 const LABELS: Record<
   string,
@@ -37,8 +38,10 @@ const LABELS: Record<
   },
 };
 
-export function VerificationBadge({ status }: { status: string }) {
-  const cfg = LABELS[status] || {
+export function VerificationBadge({ status, confidenceScore }: { status: string; confidenceScore?: number | null }) {
+  // Downgrade a "verified" claim that lacks high-confidence evidence.
+  const downgraded = confidenceScore !== undefined && LABELS[status]?.style === "verified" && !isHighConfidenceVerified(status, confidenceScore);
+  const cfg = downgraded ? { label: "Listed · verification pending", style: "muted" as const } : LABELS[status] || {
     label: status.replace(/_/g, " "),
     style: "muted" as const,
   };
@@ -101,4 +104,13 @@ export function AvailabilityBadge({ status }: { status: string }) {
       {text}
     </span>
   );
+}
+
+export function VerificationPercentBadge({ confidenceScore }: { confidenceScore?: number | null }) {
+  const pct = verificationPercent(confidenceScore);
+  const cls = pct !== null && pct >= 80 ? "cw-pill cw-pill-verified" : pct !== null && pct < 60 ? "cw-pill cw-pill-warning" : "cw-pill";
+  return <span className={`${cls} cw-num`} title="How strongly station data is corroborated">{pct === null ? "Verification % unknown" : `${pct}% verified`}</span>;
+}
+export function OpeningHoursBadge({ openingHours }: { openingHours?: string | null }) {
+  return <span className={isOpen24x7(openingHours) ? "cw-pill cw-pill-accent" : "cw-pill"}><Clock size={12} aria-hidden="true" /><span>{hoursLabel(openingHours)}</span></span>;
 }
