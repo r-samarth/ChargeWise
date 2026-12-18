@@ -1,10 +1,9 @@
+import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
-import { AdminDashboardPage } from "./pages/AdminDashboardPage";
-import { DashboardPage } from "./pages/DashboardPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -15,11 +14,14 @@ import { SavedJourneysPage } from "./pages/SavedJourneysPage";
 import { StationDetailsPage } from "./pages/StationDetailsPage";
 import { StationsExplorerPage } from "./pages/StationsExplorerPage";
 import { TripHistoryPage } from "./pages/TripHistoryPage";
-import { TripPlannerPage } from "./pages/TripPlannerPage";
-import { TripResultsPage } from "./pages/TripResultsPage";
-import { VehicleFormPage } from "./pages/VehicleFormPage";
-import { VehiclesPage } from "./pages/VehiclesPage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
+
+const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage })));
+const DashboardPage = lazy(() => import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const TripPlannerPage = lazy(() => import("./pages/TripPlannerPage").then((m) => ({ default: m.TripPlannerPage })));
+const TripResultsPage = lazy(() => import("./pages/TripResultsPage").then((m) => ({ default: m.TripResultsPage })));
+const VehicleFormPage = lazy(() => import("./pages/VehicleFormPage").then((m) => ({ default: m.VehicleFormPage })));
+const VehiclesPage = lazy(() => import("./pages/VehiclesPage").then((m) => ({ default: m.VehiclesPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -33,6 +35,7 @@ const queryClient = new QueryClient({
 export function AppRoutes() {
   return (
     <AppShell>
+      <Suspense fallback={<div className="max-w-[1280px] mx-auto px-4 py-10"><div className="cw-card p-6 text-[#475569]" aria-busy="true">Loading…</div></div>}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -138,6 +141,7 @@ export function AppRoutes() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </AppShell>
   );
 }
