@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   BatteryCharging,
@@ -13,10 +12,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { IndiaGlowMap } from "../components/IndiaGlowMap";
-import { StationMap } from "../components/StationMap";
-import { INDIA_CENTER, LANDING_PREVIEW_SIZE } from "../constants/indiaStates";
-import { apiRequest } from "../lib/api";
-import type { StationList } from "../types/api";
+import { IndiaCoverageMap } from "../components/IndiaCoverageMap";
 
 // Pan-India registry snapshot shown in the hero (live total is also shown
 // verbatim in the map-preview section below, straight from the API).
@@ -93,15 +89,6 @@ const CORRIDORS = ["NH-44", "NH-48", "NH-16", "NH-65", "NH-66", "NH-544", "NH-27
 const fmt = (n: number) => n.toLocaleString("en-IN");
 
 export function LandingPage() {
-  // Preview only: one small page, never the whole registry (stability on free tier).
-  const { data: stationData, isLoading, error, refetch } = useQuery({
-    queryKey: ["landing-stations-preview"],
-    queryFn: ({ signal }) => apiRequest<StationList>(`/stations?page=1&page_size=${LANDING_PREVIEW_SIZE}`, { signal }),
-    staleTime: 5 * 60_000,
-  });
-
-  const stations = stationData?.items || [];
-  const totalStations = stationData?.total ?? stations.length;
   const maxStateCount = TOP_STATES[0].count;
 
   return (
@@ -231,61 +218,31 @@ export function LandingPage() {
       </section>
 
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-14 sm:space-y-20">
-        {/* ─────────────────── Live map preview ─────────────────── */}
+        {/* Instant static coverage overview — no per-station fetching */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-5 space-y-4">
-            <span className="cw-eyebrow">Live Registry Preview</span>
-            <h2
-              className="text-[28px] sm:text-[38px] font-extrabold tracking-[-0.02em] leading-[1.12] text-[#0F172A]"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              Every pin, with its trust level attached.
+            <span className="cw-eyebrow">Coverage at a glance</span>
+            <h2 className="text-[28px] sm:text-[38px] font-extrabold tracking-[-0.02em] leading-[1.12] text-[#0F172A]" style={{ fontFamily: "var(--font-display)" }}>
+              29,682 stations. 36 states &amp; UTs. Instantly visible.
             </h2>
             <p className="text-[15.5px] leading-relaxed text-[#475569]">
-              A small slice of the registry, loaded lightly — the explorer pages through the full{" "}
-              {PAN_INDIA_STATIONS} station by station instead of dumping them all on your phone at once.
+              No waiting, no loading pins one by one — the full scale of ChargeWise coverage is right here.
+              Bubble size shows station count by state. Open the explorer to browse live stations, paginated for stability.
             </p>
-            <Link to="/stations" className="cw-btn-primary">
-              <Compass size={16} aria-hidden="true" />
-              <span>Open the Full Explorer</span>
-            </Link>
-          </div>
-
-          <div className="lg:col-span-7 cw-card p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between gap-3 px-1">
-              <div className="space-y-0.5">
-                <p className="text-[14px] font-semibold text-[#0F172A]">Station Map Preview</p>
-                <p className="text-[12px] text-[#64748B] cw-num">
-                  {isLoading
-                    ? "Loading a small preview…"
-                    : `Previewing ${stations.length} of ${fmt(totalStations)} mapped stations — the explorer loads page by page, not all at once`}
-                </p>
-              </div>
-              <span className="cw-pill cw-pill-verified shrink-0">
-                <Zap size={12} aria-hidden="true" />
-                Live
-              </span>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="cw-card p-4"><p className="cw-stat-num text-[#0F172A]">29,682</p><p className="text-[12px] text-[#64748B] font-semibold">STATIONS</p></div>
+              <div className="cw-card p-4"><p className="cw-stat-num text-[#0F172A]">36</p><p className="text-[12px] text-[#64748B] font-semibold">STATES &amp; UTs</p></div>
+              <div className="cw-card p-4"><p className="cw-stat-num text-[#0F766E]">6,153</p><p className="text-[12px] text-[#64748B] font-semibold">IN KARNATAKA</p></div>
             </div>
-            {error ? (
-              <div className="cw-card-muted p-4 text-[13px] text-[#475569]">
-                Could not load the station preview.{" "}
-                <button type="button" className="font-semibold text-[#1D4ED8] underline" onClick={() => void refetch()}>
-                  Retry
-                </button>
-              </div>
-            ) : isLoading ? (
-              <div
-                className="h-[300px] sm:h-[350px] rounded-[16px] bg-slate-200/60 animate-pulse"
-                aria-busy="true"
-                aria-label="Loading station map preview"
-              />
-            ) : stations.length === 0 ? (
-              <div className="cw-card-muted p-4 text-[13px] text-[#475569]">
-                No stations returned yet. Try the explorer in a moment.
-              </div>
-            ) : (
-              <StationMap stations={stations} center={INDIA_CENTER} zoom={5} height="350px" />
-            )}
+            <Link to="/stations" className="cw-btn-primary"><Compass size={16} aria-hidden="true" /><span>Open the Full Explorer</span></Link>
+          </div>
+          <div className="lg:col-span-7 cw-card p-4 sm:p-5 space-y-2">
+            <div className="flex items-center justify-between gap-3 px-1">
+              <p className="text-[14px] font-semibold text-[#0F172A]">India coverage map — stations by state</p>
+              <span className="cw-pill cw-pill-verified shrink-0"><Zap size={12} aria-hidden="true" />Instant</span>
+            </div>
+            <IndiaCoverageMap />
+            <p className="text-[12px] text-[#64748B] px-1">Top 10 states labelled. Simplified outline; live station browsing is in the explorer.</p>
           </div>
         </section>
 
