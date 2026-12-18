@@ -32,7 +32,7 @@ export function VerifyEmailPage() {
       <div className="cw-card p-6 sm:p-8 space-y-5">
         <div className="space-y-1">
           <span className="cw-eyebrow">Security</span>
-          <h1 className="text-[32px] font-extrabold tracking-tight text-[#0F172A] leading-[1.05]">
+          <h1 className="text-[28px] font-bold text-[#0F172A] leading-tight">
             Email verification
           </h1>
         </div>
