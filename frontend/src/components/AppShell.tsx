@@ -12,14 +12,16 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { getApiStatusSnapshot, subscribeApiStatus } from "../lib/api";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { firebaseUser, profile, isAdmin, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
+  const apiStatus = useSyncExternalStore(subscribeApiStatus, getApiStatusSnapshot, getApiStatusSnapshot);
 
   const handleLogout = async () => {
     await logout();
@@ -196,6 +198,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main id="main-content" className="flex-1 cw-main-pad">
+        {apiStatus.backend === "backup" && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mx-auto mt-3 max-w-[1280px] rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          >
+            <p className="font-semibold">Backup service is active</p>
+            <p className="mt-1 text-amber-900">
+              Read requests are being served by Render while the primary service recovers. Its station data may be older or less complete. Account changes and trip saves still go to the primary service.
+            </p>
+          </div>
+        )}
         {children}
       </main>
 

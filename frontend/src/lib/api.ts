@@ -1,19 +1,93 @@
 import { auth } from "./firebase";
 
-const configuredApiBase = import.meta.env.VITE_API_BASE_URL?.trim();
-const defaultApiBase = import.meta.env.PROD
+const configuredPrimary = import.meta.env.VITE_PRIMARY_API_BASE_URL?.trim();
+const configuredLegacy = import.meta.env.VITE_API_BASE_URL?.trim();
+const defaultPrimary = import.meta.env.PROD
   ? "https://chargewise-api.samarthr.workers.dev/api/v1"
   : "http://localhost:8001/api/v1";
-const API_BASE = (configuredApiBase || defaultApiBase).replace(/\/$/, "");
+const PRIMARY_API_BASE = (configuredPrimary || configuredLegacy || defaultPrimary).replace(/\/$/, "");
+const configuredFallback = import.meta.env.VITE_FALLBACK_API_BASE_URL?.trim();
+const defaultFallback = import.meta.env.PROD
+  ? "https://chargewise-6p9m.onrender.com/api/v1"
+  : "";
+const FALLBACK_API_BASE = (configuredFallback || defaultFallback).replace(/\/$/, "");
+const CIRCUIT_KEY = "chargewise-primary-api-failed-until";
+const CIRCUIT_COOLDOWN_MS = 60_000;
+const RETRYABLE_STATUSES = new Set([0, 500, 502, 503, 504]);
 
 export class ApiError extends Error {
   status: number;
   detail: string;
   constructor(status: number, detail: string) {
     super(detail);
+    this.name = "ApiError";
     this.status = status;
     this.detail = detail;
   }
+}
+
+export type ApiBackend = "primary" | "backup";
+export interface ApiStatusSnapshot {
+  backend: ApiBackend;
+  backupConfigured: boolean;
+}
+
+function readCircuitUntil(): number {
+  try {
+    return Number(window.sessionStorage.getItem(CIRCUIT_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+let primaryFailedUntil = typeof window === "undefined" ? 0 : readCircuitUntil();
+let statusSnapshot: ApiStatusSnapshot = {
+  backend: primaryFailedUntil > Date.now() && FALLBACK_API_BASE ? "backup" : "primary",
+  backupConfigured: Boolean(FALLBACK_API_BASE),
+};
+const statusListeners = new Set<() => void>();
+
+function publishBackend(backend: ApiBackend): void {
+  if (statusSnapshot.backend === backend) return;
+  statusSnapshot = { ...statusSnapshot, backend };
+  for (const listener of statusListeners) listener();
+}
+
+export function getApiStatusSnapshot(): ApiStatusSnapshot {
+  return statusSnapshot;
+}
+
+export function subscribeApiStatus(listener: () => void): () => void {
+  statusListeners.add(listener);
+  return () => statusListeners.delete(listener);
+}
+
+function openPrimaryCircuit(): void {
+  primaryFailedUntil = Date.now() + CIRCUIT_COOLDOWN_MS;
+  try {
+    window.sessionStorage.setItem(CIRCUIT_KEY, String(primaryFailedUntil));
+  } catch {
+    // Session storage may be blocked; in-memory circuit breaking still works.
+  }
+  publishBackend("backup");
+}
+
+function markPrimaryHealthy(): void {
+  primaryFailedUntil = 0;
+  try {
+    window.sessionStorage.removeItem(CIRCUIT_KEY);
+  } catch {
+    // The live request still proves the primary is reachable.
+  }
+  publishBackend("primary");
+}
+
+function isPrimaryCircuitOpen(): boolean {
+  if (primaryFailedUntil <= Date.now()) {
+    if (primaryFailedUntil) markPrimaryHealthy();
+    return false;
+  }
+  return true;
 }
 
 async function getBearerHeader(): Promise<Record<string, string>> {
@@ -21,6 +95,62 @@ async function getBearerHeader(): Promise<Record<string, string>> {
   if (!user) return {};
   const token = await user.getIdToken();
   return { Authorization: `Bearer ${token}` };
+}
+
+async function requestFrom<T>(
+  base: string,
+  path: string,
+  method: string,
+  headers: Record<string, string>,
+  fetchBody: BodyInit | undefined,
+  signal?: AbortSignal,
+): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${base}${path}`, {
+      method,
+      headers,
+      body: fetchBody,
+      signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    if (error instanceof TypeError) {
+      throw new ApiError(0, "The API server could not be reached. Check the network connection and try again.");
+    }
+    throw error;
+  }
+
+  if (res.status === 204) return undefined as T;
+
+  const responseText = await res.text();
+  let parsed: unknown = {};
+  try {
+    parsed = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    parsed = responseText || res.statusText;
+  }
+
+  if (!res.ok) {
+    const record = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
+    const detail = typeof record.detail === "string"
+      ? record.detail
+      : typeof record.message === "string"
+        ? record.message
+        : typeof parsed === "string" && parsed
+          ? parsed.slice(0, 400)
+          : `Request failed (${res.status})`;
+    throw new ApiError(res.status, detail);
+  }
+  return parsed as T;
+}
+
+function isRetryable(error: unknown): error is ApiError {
+  return error instanceof ApiError && RETRYABLE_STATUSES.has(error.status);
+}
+
+function describeError(error: unknown): string {
+  return error instanceof ApiError ? error.detail : "The API request failed.";
 }
 
 export async function apiRequest<T>(
@@ -31,7 +161,7 @@ export async function apiRequest<T>(
     authRequired?: boolean;
     formData?: FormData;
     signal?: AbortSignal;
-  } = {}
+  } = {},
 ): Promise<T> {
   const { method = "GET", body, authRequired = false, formData, signal } = options;
   const authHeader = await getBearerHeader();
@@ -47,31 +177,49 @@ export async function apiRequest<T>(
     fetchBody = JSON.stringify(body);
   }
 
-  let res: Response;
+  const canFailOver = method === "GET" && Boolean(FALLBACK_API_BASE) &&
+    FALLBACK_API_BASE !== PRIMARY_API_BASE;
+
+  // While the primary circuit is open, use the backup for reads first.
+  // Mutations never fail over: D1 and Postgres are separate databases.
+  if (canFailOver && isPrimaryCircuitOpen()) {
+    try {
+      const result = await requestFrom<T>(FALLBACK_API_BASE, path, method, headers, fetchBody, signal);
+      publishBackend("backup");
+      return result;
+    } catch (backupError) {
+      if (!isRetryable(backupError)) throw backupError;
+      // One probe is allowed when the backup also fails, so recovery is detected promptly.
+      try {
+        const result = await requestFrom<T>(PRIMARY_API_BASE, path, method, headers, fetchBody, signal);
+        markPrimaryHealthy();
+        return result;
+      } catch (primaryError) {
+        throw new ApiError(
+          primaryError instanceof ApiError ? primaryError.status : 0,
+          `The primary API is still unavailable (${describeError(primaryError)}). The backup API also failed (${describeError(backupError)}).`,
+        );
+      }
+    }
+  }
+
   try {
-    res = await fetch(`${API_BASE}${path}`, { method, headers, body: fetchBody, signal });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") throw error;
-    if (error instanceof TypeError) {
+    const result = await requestFrom<T>(PRIMARY_API_BASE, path, method, headers, fetchBody, signal);
+    markPrimaryHealthy();
+    return result;
+  } catch (primaryError) {
+    if (!canFailOver || !isRetryable(primaryError)) throw primaryError;
+
+    openPrimaryCircuit();
+    try {
+      const result = await requestFrom<T>(FALLBACK_API_BASE, path, method, headers, fetchBody, signal);
+      publishBackend("backup");
+      return result;
+    } catch (backupError) {
       throw new ApiError(
-        0,
-        `Cannot reach the ChargeWise API at ${API_BASE}. Verify that the backend is running and allows this website in CORS_ORIGINS.`
+        backupError instanceof ApiError ? backupError.status : 0,
+        `The primary API is unavailable (${describeError(primaryError)}). The backup API could not complete this read (${describeError(backupError)}).`,
       );
     }
-    throw error;
   }
-
-  if (res.status === 204) return undefined as T;
-
-  const text = await res.text();
-  let parsed: { detail?: string } = {};
-  try {
-    parsed = text ? JSON.parse(text) : {};
-  } catch {
-    parsed = { detail: text || res.statusText };
-  }
-  if (!res.ok) {
-    throw new ApiError(res.status, parsed.detail || `Request failed (${res.status})`);
-  }
-  return parsed as T;
 }
