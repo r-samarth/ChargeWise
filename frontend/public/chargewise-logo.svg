@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150" role="img" aria-labelledby="title desc">
+  <title id="title">ChargeWise</title><desc id="desc">ChargeWise logo with an electric road, lightning bolt and location pin. Go farther. Charge smarter.</desc>
+  <defs>
+    <linearGradient id="road" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0868F5"/><stop offset=".58" stop-color="#168BEE"/><stop offset="1" stop-color="#11D6B8"/></linearGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#0875E8"/><stop offset="1" stop-color="#12CDB8"/></linearGradient>
+  </defs>
+  <g transform="translate(7 5)">
+    <path d="M96 15C55 8 18 37 13 78c-4 34 18 59 47 64-16-14-24-34-20-55 5-29 27-50 56-56z" fill="url(#road)"/>
+    <path d="M112 30C77 36 48 61 45 91c-2 17 6 31 20 40-4-11-4-22 1-33 9-20 29-34 51-38z" fill="url(#road)"/>
+    <path d="M77 54l-20 44h25l-12 35 49-58H91l14-21z" fill="#07172D"/>
+    <path d="M43 81c12-22 31-38 54-47" fill="none" stroke="#EAF8FF" stroke-width="3" stroke-linecap="round" stroke-dasharray="8 9"/>
+    <path d="M117 8c-12 0-21 9-21 21 0 16 21 34 21 34s21-18 21-34c0-12-9-21-21-21z" fill="#13CDBA"/>
+    <circle cx="117" cy="29" r="7" fill="#07172D"/>
+  </g>
+  <text x="165" y="83" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="70" font-weight="800" letter-spacing="-3" fill="#07172D">Charge<tspan fill="url(#word)">Wise</tspan></text>
+  <text x="170" y="119" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="500" letter-spacing="4.3" fill="#334155">Go farther. Charge smarter.</text>
+</svg>
