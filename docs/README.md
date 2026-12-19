@@ -14,9 +14,15 @@ This folder is the engineering reference for the current repository. Read the cu
 | [Deployment](deployment.md) | DevOps/release engineers | Environments, hosting, secrets, build/deploy, local development, and rollback |
 | [Operations runbook](operations-runbook.md) | On-call/maintainers | Health checks, incident triage, degraded mode, data recovery, and escalation |
 | [Release process](release-process.md) | Maintainers | Versioning, changelog, release notes, tags, and validation checklist |
-| [Firebase setup](firebase-setup.md) | Identity maintainers | Firebase Auth setup and emulator use |
-| [Design system](design-system.md) | Frontend/design | Visual tokens, components, and accessibility rules |
+| [Firebase setup](firebase-setup.md) | Identity maintainers | Current Firebase Auth role and emulator use |
+| [Design system](design-system.md) | Frontend/design | Brand assets, visual tokens, and accessibility rules |
 | [Market research](market-research.md) | Product/data research | Historical EV-market research; not a live station registry |
+
+Repository-level guidance:
+- [AGENTS.md](../AGENTS.md) — instructions for AI agents and automated contributors.
+- [CONTRIBUTING.md](../CONTRIBUTING.md) — contribution workflow.
+- [SECURITY.md](../SECURITY.md) — vulnerability reporting and security expectations.
+- [CHANGELOG.md](../CHANGELOG.md) — manually maintained project changes.
 
 ## Source-of-truth order
 

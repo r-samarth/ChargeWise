@@ -1,3 +1,5 @@
+> **Historical research note:** This document is a research snapshot dated 26 Nov 2026. It is not the live ChargeWise station registry, a current tariff statement, or a real-time operator-status feed. Re-verify all policies, tariffs, operator coverage, contact details, and licensing before using them for product decisions or public claims. Current application data ownership and station-count semantics are documented in [data-sources.md](data-sources.md) and [architecture.md](architecture.md).
+
 # South India EV Charging Market Research — ChargeWise
 
 **Research Date:** 2026-11-26  
