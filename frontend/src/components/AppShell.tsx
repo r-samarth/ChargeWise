@@ -204,9 +204,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-live="polite"
             className="mx-auto mt-3 max-w-[1280px] rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
           >
-            <p className="font-semibold">Backup service is active</p>
+            <p className="font-semibold">
+              {apiStatus.wakingBackup ? "Connecting to the backup service..." : "Backup service is active"}
+            </p>
             <p className="mt-1 text-amber-900">
-              Read requests are being served by Render while the primary service recovers. Its station data may be older or less complete. Account changes and trip saves still go to the primary service.
+              {apiStatus.wakingBackup
+                ? "Render may be starting after a period of inactivity. This read request is waiting and will retry once if needed."
+                : "Read requests are being served by Render while the primary service recovers. Its station data may be older or less complete. Account changes and trip saves still go to the primary service."}
             </p>
           </div>
         )}

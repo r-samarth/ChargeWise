@@ -14,6 +14,9 @@ const FALLBACK_API_BASE = (configuredFallback || defaultFallback).replace(/\/$/,
 const CIRCUIT_KEY = "chargewise-primary-api-failed-until";
 const CIRCUIT_COOLDOWN_MS = 60_000;
 const RETRYABLE_STATUSES = new Set([0, 500, 502, 503, 504]);
+const PRIMARY_READ_TIMEOUT_MS = 12_000;
+const BACKUP_READ_TIMEOUT_MS = 45_000;
+const BACKUP_RETRY_DELAY_MS = 1_200;
 
 export class ApiError extends Error {
   status: number;
@@ -30,6 +33,7 @@ export type ApiBackend = "primary" | "backup";
 export interface ApiStatusSnapshot {
   backend: ApiBackend;
   backupConfigured: boolean;
+  wakingBackup: boolean;
 }
 
 function readCircuitUntil(): number {
@@ -44,6 +48,7 @@ let primaryFailedUntil = typeof window === "undefined" ? 0 : readCircuitUntil();
 let statusSnapshot: ApiStatusSnapshot = {
   backend: primaryFailedUntil > Date.now() && FALLBACK_API_BASE ? "backup" : "primary",
   backupConfigured: Boolean(FALLBACK_API_BASE),
+  wakingBackup: false,
 };
 const statusListeners = new Set<() => void>();
 
@@ -104,21 +109,35 @@ async function requestFrom<T>(
   headers: Record<string, string>,
   fetchBody: BodyInit | undefined,
   signal?: AbortSignal,
+  timeoutMs?: number,
 ): Promise<T> {
+  const controller = new AbortController();
+  const forwardAbort = () => controller.abort(signal?.reason);
+  if (signal?.aborted) forwardAbort();
+  else signal?.addEventListener("abort", forwardAbort, { once: true });
+  const timeoutId = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+
   let res: Response;
   try {
     res = await fetch(`${base}${path}`, {
       method,
       headers,
       body: fetchBody,
-      signal,
+      signal: controller.signal,
     });
   } catch (error) {
+    if (signal?.aborted) throw error;
+    if (timeoutMs && controller.signal.aborted) {
+      throw new ApiError(0, `The API request timed out after ${Math.round(timeoutMs / 1000)} seconds.`);
+    }
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     if (error instanceof TypeError) {
       throw new ApiError(0, "The API server could not be reached. Check the network connection and try again.");
     }
     throw error;
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
+    signal?.removeEventListener("abort", forwardAbort);
   }
 
   if (res.status === 204) return undefined as T;
@@ -153,6 +172,49 @@ function describeError(error: unknown): string {
   return error instanceof ApiError ? error.detail : "The API request failed.";
 }
 
+function publishWakingBackup(wakingBackup: boolean): void {
+  if (statusSnapshot.wakingBackup === wakingBackup) return;
+  statusSnapshot = { ...statusSnapshot, wakingBackup };
+  for (const listener of statusListeners) listener();
+}
+
+async function requestBackupWithRetry<T>(
+  path: string,
+  headers: Record<string, string>,
+  fetchBody: BodyInit | undefined,
+  signal?: AbortSignal,
+): Promise<T> {
+  publishWakingBackup(true);
+  try {
+    try {
+      return await requestFrom<T>(
+        FALLBACK_API_BASE, path, "GET", headers, fetchBody, signal, BACKUP_READ_TIMEOUT_MS,
+      );
+    } catch (firstError) {
+      if (!isRetryable(firstError)) throw firstError;
+      // Render's free instance may be waking from sleep. GET is idempotent, so
+      // retry once after startup has had a moment to finish.
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, BACKUP_RETRY_DELAY_MS);
+        if (signal) {
+          const onAbort = () => {
+            clearTimeout(timer);
+            signal.removeEventListener("abort", onAbort);
+            reject(new DOMException("The request was aborted.", "AbortError"));
+          };
+          if (signal.aborted) onAbort();
+          else signal.addEventListener("abort", onAbort, { once: true });
+        }
+      });
+      return await requestFrom<T>(
+        FALLBACK_API_BASE, path, "GET", headers, fetchBody, signal, BACKUP_READ_TIMEOUT_MS,
+      );
+    }
+  } finally {
+    publishWakingBackup(false);
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   options: {
@@ -184,14 +246,17 @@ export async function apiRequest<T>(
   // Mutations never fail over: D1 and Postgres are separate databases.
   if (canFailOver && isPrimaryCircuitOpen()) {
     try {
-      const result = await requestFrom<T>(FALLBACK_API_BASE, path, method, headers, fetchBody, signal);
+      const result = await requestBackupWithRetry<T>(path, headers, fetchBody, signal);
       publishBackend("backup");
       return result;
     } catch (backupError) {
       if (!isRetryable(backupError)) throw backupError;
       // One probe is allowed when the backup also fails, so recovery is detected promptly.
       try {
-        const result = await requestFrom<T>(PRIMARY_API_BASE, path, method, headers, fetchBody, signal);
+        const result = await requestFrom<T>(
+          PRIMARY_API_BASE, path, method, headers, fetchBody, signal,
+          method === "GET" ? PRIMARY_READ_TIMEOUT_MS : undefined,
+        );
         markPrimaryHealthy();
         return result;
       } catch (primaryError) {
@@ -212,7 +277,7 @@ export async function apiRequest<T>(
 
     openPrimaryCircuit();
     try {
-      const result = await requestFrom<T>(FALLBACK_API_BASE, path, method, headers, fetchBody, signal);
+      const result = await requestBackupWithRetry<T>(path, headers, fetchBody, signal);
       publishBackend("backup");
       return result;
     } catch (backupError) {
