@@ -40,7 +40,7 @@ export function LandingPage() {
                 Station Map Preview
               </p>
               <p className="text-[12px] text-[#64748B] cw-num">
-      "Pan-India coverage overview · static preview"
+      Pan-India coverage overview · static preview
               </p>
             </div>
             <Link to="/stations" className="cw-pill cw-pill-accent hover:opacity-90 transition-opacity">

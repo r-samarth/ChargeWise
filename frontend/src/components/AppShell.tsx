@@ -12,16 +12,28 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { getApiStatusSnapshot, subscribeApiStatus } from "../lib/api";
+import { apiRequest, getApiStatusSnapshot, subscribeApiStatus } from "../lib/api";
+
+let startupAvailabilityProbe: Promise<void> | null = null;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { firebaseUser, profile, isAdmin, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
   const apiStatus = useSyncExternalStore(subscribeApiStatus, getApiStatusSnapshot, getApiStatusSnapshot);
+
+  useEffect(() => {
+    // One-row reachability probe only. The landing map itself is fully static
+    // and never downloads station records or map tiles from an API.
+    if (!startupAvailabilityProbe) {
+      startupAvailabilityProbe = apiRequest("/stations?page=1&page_size=1")
+        .then(() => undefined)
+        .catch(() => undefined);
+    }
+  }, []);
 
   const handleLogout = async () => {
     await logout();

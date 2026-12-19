@@ -242,7 +242,7 @@ export function DashboardPage() {
         </div>
         {notifRes && !notifRes.firestoreAvailable ? (
           <p className="text-[13.5px] text-[#64748B]">
-            Firestore notification store is currently offline in this environment; trip and vehicle data remain safe in PostgreSQL.
+            Notifications are temporarily unavailable. Your trip and vehicle data remain available.
           </p>
         ) : (notifRes?.items.length || 0) === 0 ? (
           <p className="text-[14.5px] text-[#475569]">
