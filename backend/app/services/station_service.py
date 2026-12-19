@@ -67,16 +67,15 @@ def _verification_percent(status_val: str, confidence_score: float | None) -> in
 def _is_open_24_hours(opening_hours: str | None) -> bool:
     if not opening_hours:
         return False
-    value = opening_hours.lower().replace("\u2013", "-").replace("\u2014", "-")
+    value = opening_hours.lower().replace("\\u2013", "-").replace("\\u2014", "-")
     import re
     return bool(
-        re.search(r"\\b24\\s*[x/]\\s*7\\b", value)
-        or re.search(r"\\b24\\s*hours?\\b", value)
-        or re.search(r"\\bopen\\s+24\\b", value)
-        or re.search(r"\\b00:00\\s*-\\s*(24:00|23:59)\\b", value)
-        or re.search(r"\\b0:00\\s*-\\s*24:00\\b", value)
+        re.search(r"\b24\s*[x/]\s*7\b", value)
+        or re.search(r"\b24\s*hours?\b", value)
+        or re.search(r"\bopen\s+24\b", value)
+        or re.search(r"\b00:00\s*-\s*(24:00|23:59)\b", value)
+        or re.search(r"\b0:00\s*-\s*24:00\b", value)
     )
-
 
 def _is_station_stale(station: ChargingStation, stale_days: int = 180) -> bool:
     ref = station.last_verified_at or station.data_updated_at or station.updated_at
