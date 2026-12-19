@@ -10,7 +10,7 @@ import {
 } from "react-leaflet";
 import { Link } from "react-router-dom";
 
-type StationTuple = [number, string, number, number, string, string, string];
+type StationTuple = [number, string, number, number, string, string, string, boolean];
 interface StaticStation {
   number: number;
   id: string;
@@ -19,6 +19,7 @@ interface StaticStation {
   name: string;
   city: string;
   state: string;
+  active: boolean;
 }
 interface Viewport {
   south: number;
@@ -35,16 +36,16 @@ interface Cluster {
 }
 
 const DATA_PARTS = 6;
-const TOTAL_STATIONS = 27_291;
+const TOTAL_STATIONS = 29_684;
 const INDIA_BOUNDS: [[number, number], [number, number]] = [[5.5, 67], [37.8, 98.5]];
 const INITIAL_VIEWPORT: Viewport = {
   south: 5.5, north: 37.8, west: 67, east: 98.5, zoom: 4.6,
 };
 
-function stationIcon(number: number) {
+function stationIcon(number: number, active: boolean) {
   return L.divIcon({
     className: "cw-static-station-icon",
-    html: `<span style="display:flex;align-items:center;justify-content:center;width:27px;height:27px;border:2px solid #fff;border-radius:50%;background:#1d4ed8;color:#fff;font:700 10px/1 Inter, sans-serif;box-shadow:0 2px 8px #0f172a66">${number}</span>`,
+    html: `<span style="display:flex;align-items:center;justify-content:center;width:27px;height:27px;border:2px solid #fff;border-radius:50%;background:${active ? "#1d4ed8" : "#475569"};color:#fff;font:700 10px/1 Inter, sans-serif;box-shadow:0 2px 8px #0f172a66">${number}</span>`,
     iconSize: [27, 27],
     iconAnchor: [13.5, 13.5],
   });
@@ -125,8 +126,8 @@ export function StaticIndiaMap() {
     Promise.all(requests)
       .then((parts) => {
         if (!active) return;
-        const all = parts.flat().map(([number, id, latitude, longitude, name, city, state]) => ({
-          number, id, latitude, longitude, name, city, state,
+        const all = parts.flat().map(([number, id, latitude, longitude, name, city, state, active]) => ({
+          number, id, latitude, longitude, name, city, state, active,
         }));
         setStations(all);
         setLoading(false);
@@ -219,10 +220,10 @@ export function StaticIndiaMap() {
             </Marker>
           ))}
           {individualStations.map((station) => (
-            <Marker key={station.id} position={[station.latitude, station.longitude]} icon={stationIcon(station.number)}>
+            <Marker key={station.id} position={[station.latitude, station.longitude]} icon={stationIcon(station.number, station.active)}>
               <Popup>
                 <div className="w-[min(250px,70vw)] space-y-1 text-[13px] text-slate-900">
-                  <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-blue-700">Station #{station.number.toLocaleString("en-IN")}</p>
+                  <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-blue-700">Station #{station.number.toLocaleString("en-IN")} · {station.active ? "Active listing" : "Inactive listing"}</p>
                   <p className="m-0 font-semibold">{station.name}</p>
                   <p className="m-0 text-slate-600">{[station.city, station.state].filter(Boolean).join(", ")}</p>
                   <Link to={`/stations/${station.id}`} className="mt-2 inline-flex rounded-lg bg-blue-700 px-3 py-2 font-semibold text-white">
