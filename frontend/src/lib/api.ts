@@ -195,16 +195,17 @@ async function requestBackupWithRetry<T>(
       // Render's free instance may be waking from sleep. GET is idempotent, so
       // retry once after startup has had a moment to finish.
       await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(resolve, BACKUP_RETRY_DELAY_MS);
-        if (signal) {
-          const onAbort = () => {
-            clearTimeout(timer);
-            signal.removeEventListener("abort", onAbort);
-            reject(new DOMException("The request was aborted.", "AbortError"));
-          };
-          if (signal.aborted) onAbort();
-          else signal.addEventListener("abort", onAbort, { once: true });
-        }
+        const onAbort = () => {
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", onAbort);
+          reject(new DOMException("The request was aborted.", "AbortError"));
+        };
+        const timer = setTimeout(() => {
+          signal?.removeEventListener("abort", onAbort);
+          resolve();
+        }, BACKUP_RETRY_DELAY_MS);
+        if (signal?.aborted) onAbort();
+        else signal?.addEventListener("abort", onAbort, { once: true });
       });
       return await requestFrom<T>(
         FALLBACK_API_BASE, path, "GET", headers, fetchBody, signal, BACKUP_READ_TIMEOUT_MS,
@@ -269,7 +270,10 @@ export async function apiRequest<T>(
   }
 
   try {
-    const result = await requestFrom<T>(PRIMARY_API_BASE, path, method, headers, fetchBody, signal);
+    const result = await requestFrom<T>(
+      PRIMARY_API_BASE, path, method, headers, fetchBody, signal,
+      method === "GET" ? PRIMARY_READ_TIMEOUT_MS : undefined,
+    );
     markPrimaryHealthy();
     return result;
   } catch (primaryError) {
