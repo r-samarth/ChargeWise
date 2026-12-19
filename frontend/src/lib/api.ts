@@ -29,7 +29,7 @@ export class ApiError extends Error {
   }
 }
 
-export type ApiBackend = "primary" | "backup";
+export type ApiBackend = "primary" | "backup" | "unavailable";
 export interface ApiStatusSnapshot {
   backend: ApiBackend;
   backupConfigured: boolean;
@@ -85,6 +85,11 @@ function markPrimaryHealthy(): void {
     // The live request still proves the primary is reachable.
   }
   publishBackend("primary");
+}
+
+function markServicesUnavailable(): void {
+  statusSnapshot = { ...statusSnapshot, backend: "unavailable", wakingBackup: false };
+  for (const listener of statusListeners) listener();
 }
 
 function isPrimaryCircuitOpen(): boolean {
@@ -159,17 +164,18 @@ async function requestFrom<T>(
         : typeof parsed === "string" && parsed
           ? parsed.slice(0, 400)
           : `Request failed (${res.status})`;
-    throw new ApiError(res.status, detail);
+    // Infrastructure responses must not expose provider names, stack traces,
+    // hostnames, or deployment details in customer-facing UI.
+    const safeDetail = res.status >= 500
+      ? "The service is temporarily unavailable. Please try again shortly."
+      : detail;
+    throw new ApiError(res.status, safeDetail);
   }
   return parsed as T;
 }
 
 function isRetryable(error: unknown): error is ApiError {
   return error instanceof ApiError && RETRYABLE_STATUSES.has(error.status);
-}
-
-function describeError(error: unknown): string {
-  return error instanceof ApiError ? error.detail : "The API request failed.";
 }
 
 function publishWakingBackup(wakingBackup: boolean): void {
@@ -251,7 +257,7 @@ export async function apiRequest<T>(
   if (primaryCircuitOpen && method !== "GET") {
     throw new ApiError(
       503,
-      "Cloudflare is temporarily unavailable. This change was not sent to the backup server or queued. Please retry after the primary service recovers.",
+      "This action is temporarily unavailable while we restore service. Please try again shortly.",
     );
   }
 
@@ -272,10 +278,11 @@ export async function apiRequest<T>(
         markPrimaryHealthy();
         return result;
       } catch (primaryError) {
-        throw new ApiError(
-          primaryError instanceof ApiError ? primaryError.status : 0,
-          `The primary API is still unavailable (${describeError(primaryError)}). The backup API also failed (${describeError(backupError)}).`,
-        );
+        if (isRetryable(primaryError)) {
+          markServicesUnavailable();
+          throw new ApiError(503, "ChargeWise is temporarily unavailable. Please try again in a little while.");
+        }
+        throw primaryError;
       }
     }
   }
@@ -298,10 +305,11 @@ export async function apiRequest<T>(
       publishBackend("backup");
       return result;
     } catch (backupError) {
-      throw new ApiError(
-        backupError instanceof ApiError ? backupError.status : 0,
-        `The primary API is unavailable (${describeError(primaryError)}). The backup API could not complete this read (${describeError(backupError)}).`,
-      );
+      if (isRetryable(backupError)) {
+        markServicesUnavailable();
+        throw new ApiError(503, "ChargeWise is temporarily unavailable. Please try again in a little while.");
+      }
+      throw backupError;
     }
   }
 }

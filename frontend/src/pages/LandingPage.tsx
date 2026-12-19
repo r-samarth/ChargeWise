@@ -1,22 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, Compass, ShieldCheck, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
-import { StationMap } from "../components/StationMap";
-import { apiRequest } from "../lib/api";
-import type { StationList } from "../types/api";
-import { INDIA_CENTER, LANDING_PREVIEW_SIZE } from "../constants/indiaStates";
+import { StaticIndiaMap } from "../components/StaticIndiaMap";
 
 export function LandingPage() {
-  // Preview only: one small page, never the whole registry (stability on free tier).
-  const { data: stationData, isLoading, error, refetch } = useQuery({
-    queryKey: ["landing-stations-preview"],
-    queryFn: ({ signal }) => apiRequest<StationList>(`/stations?page=1&page_size=${LANDING_PREVIEW_SIZE}`, { signal }),
-    staleTime: 5 * 60_000,
-  });
-
-  const stations = stationData?.items || [];
-  const totalStations = stationData?.total ?? stations.length;
-
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-12 sm:space-y-16">
       {/* Hero */}
@@ -54,22 +40,14 @@ export function LandingPage() {
                 Station Map Preview
               </p>
               <p className="text-[12px] text-[#64748B] cw-num">
-                {isLoading ? "Loading a small preview…" : `Previewing ${stations.length} of ${totalStations} mapped stations — the explorer loads page by page, not all at once`}
+      "Pan-India coverage overview · static preview"
               </p>
             </div>
             <Link to="/stations" className="cw-pill cw-pill-accent hover:opacity-90 transition-opacity">
               Full Explorer
             </Link>
           </div>
-          {error ? (
-            <div className="cw-card-muted p-4 text-[13px] text-[#475569]">Could not load the station preview. <button type="button" className="font-semibold text-[#1D4ED8] underline" onClick={() => void refetch()}>Retry</button></div>
-          ) : isLoading ? (
-            <div className="h-[300px] sm:h-[350px] rounded-[16px] bg-slate-200/60 animate-pulse" aria-busy="true" aria-label="Loading station map preview" />
-          ) : stations.length === 0 ? (
-            <div className="cw-card-muted p-4 text-[13px] text-[#475569]">No stations returned yet. Try the explorer in a moment.</div>
-          ) : (
-            <StationMap stations={stations} center={INDIA_CENTER} zoom={5} height="350px" />
-          )}
+          <StaticIndiaMap />
         </div>
       </section>
 

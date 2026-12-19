@@ -202,19 +202,53 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div
             role="status"
             aria-live="polite"
-            className="mx-auto mt-3 max-w-[1280px] rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+            className="mx-auto mt-3 max-w-[1280px] flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-slate-100 shadow-lg shadow-slate-950/10"
           >
-            <p className="font-semibold">
-              {apiStatus.wakingBackup ? "Connecting to the backup service..." : "Backup service is active"}
-            </p>
-            <p className="mt-1 text-amber-900">
-              {apiStatus.wakingBackup
-                ? "Render may be starting after a period of inactivity. This read request is waiting and will retry once if needed."
-                : "Read-only requests are being served by Render while Cloudflare recovers. Changes and trip saves are temporarily blocked; they are not sent to Render or queued. Retry them after the primary service recovers."}
-            </p>
+            <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_0_4px_rgba(52,211,153,0.12)]" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="font-semibold text-white">
+                {apiStatus.wakingBackup ? "Restoring service…" : "Running on our secondary service"}
+              </p>
+              <p className="text-xs text-slate-300">
+                {apiStatus.wakingBackup
+                  ? "Please wait while we reconnect."
+                  : "Some account updates may be temporarily unavailable."}
+              </p>
+            </div>
           </div>
         )}
-        {children}
+        {apiStatus.backend === "unavailable" ? (
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="service-outage-title"
+            aria-describedby="service-outage-description"
+            className="fixed inset-0 z-[100] flex min-h-screen items-center justify-center bg-[#07111F] px-5 py-10 text-center text-white"
+          >
+            <div className="w-full max-w-[520px]">
+              <div className="mx-auto mb-7 flex h-20 w-20 items-center justify-center rounded-[26px] border border-slate-700 bg-slate-800/80 text-4xl shadow-2xl shadow-black/30" aria-hidden="true">
+                ⚡
+              </div>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">ChargeWise service notice</p>
+              <h1 id="service-outage-title" className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                We’ll be back shortly.
+              </h1>
+              <p id="service-outage-description" className="mx-auto mt-4 max-w-[420px] text-base leading-7 text-slate-300">
+                Our services are temporarily unavailable. Please come back in a little while.
+              </p>
+              <p className="mt-5 text-sm text-slate-400">
+                We’re sorry for the interruption. Thank you for your patience. 🙏
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-8 inline-flex min-h-12 items-center justify-center rounded-full border border-blue-400/40 bg-blue-500 px-7 text-sm font-semibold text-white shadow-lg shadow-blue-950/30 transition hover:bg-blue-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-300"
+              >
+                Try again
+              </button>
+            </div>
+          </section>
+        ) : children}
       </main>
 
       {/* Mobile bottom navigation (thumb zone, safe-area aware) */}
