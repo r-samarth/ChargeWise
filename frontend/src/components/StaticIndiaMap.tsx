@@ -1,124 +1,257 @@
-import { INDIA_STATES } from "../constants/indiaStates";
+import L, { type LatLngBounds } from "leaflet";
+import { useEffect, useMemo, useState } from "react";
+import {
+  MapContainer,
+  Marker,
+  Popup,
+  TileLayer,
+  useMap,
+  useMapEvents,
+} from "react-leaflet";
+import { Link } from "react-router-dom";
 
-const STATE_STATION_COUNTS: Record<string, number> = {
-  "Andaman and Nicobar Islands": 4,
-  "Andhra Pradesh": 848,
-  "Arunachal Pradesh": 42,
-  Assam: 353,
-  Bihar: 529,
-  Chandigarh: 14,
-  Chhattisgarh: 346,
-  "Dadra and Nagar Haveli and Daman and Diu": 8,
-  Delhi: 1710,
-  Goa: 155,
-  Gujarat: 1213,
-  Haryana: 950,
-  "Himachal Pradesh": 132,
-  "Jammu and Kashmir": 179,
-  Jharkhand: 349,
-  Karnataka: 4223,
-  Kerala: 1476,
-  Ladakh: 1,
-  Lakshadweep: 1,
-  "Madhya Pradesh": 1161,
-  Maharashtra: 4065,
-  Manipur: 57,
-  Meghalaya: 55,
-  Mizoram: 13,
-  Nagaland: 39,
-  Odisha: 604,
-  Puducherry: 21,
-  Punjab: 694,
-  Rajasthan: 1538,
-  Sikkim: 12,
-  "Tamil Nadu": 1899,
-  Telangana: 1069,
-  Tripura: 55,
-  "Uttar Pradesh": 2344,
-  Uttarakhand: 221,
-  "West Bengal": 909,
+type StationTuple = [number, string, number, number, string, string, string];
+interface StaticStation {
+  number: number;
+  id: string;
+  latitude: number;
+  longitude: number;
+  name: string;
+  city: string;
+  state: string;
+}
+interface Viewport {
+  south: number;
+  north: number;
+  west: number;
+  east: number;
+  zoom: number;
+}
+interface Cluster {
+  key: string;
+  latitude: number;
+  longitude: number;
+  stations: StaticStation[];
+}
+
+const DATA_PARTS = 6;
+const TOTAL_STATIONS = 27_291;
+const INDIA_BOUNDS: [[number, number], [number, number]] = [[5.5, 67], [37.8, 98.5]];
+const INITIAL_VIEWPORT: Viewport = {
+  south: 5.5, north: 37.8, west: 67, east: 98.5, zoom: 4.6,
 };
 
-const TOTAL_STATIONS = 27_289;
+function stationIcon(number: number) {
+  return L.divIcon({
+    className: "cw-static-station-icon",
+    html: `<span style="display:flex;align-items:center;justify-content:center;width:27px;height:27px;border:2px solid #fff;border-radius:50%;background:#1d4ed8;color:#fff;font:700 10px/1 Inter, sans-serif;box-shadow:0 2px 8px #0f172a66">${number}</span>`,
+    iconSize: [27, 27],
+    iconAnchor: [13.5, 13.5],
+  });
+}
 
-function project(latitude: number, longitude: number): [number, number] {
-  return [36 + (longitude - 68) * 10.9, 30 + (37 - latitude) * 10.2];
+function clusterIcon(count: number) {
+  const label = count > 999 ? `${(count / 1000).toFixed(1)}k` : String(count);
+  const diameter = count > 999 ? 44 : count > 99 ? 40 : 34;
+  return L.divIcon({
+    className: "cw-static-cluster-icon",
+    html: `<span style="display:flex;align-items:center;justify-content:center;width:${diameter}px;height:${diameter}px;border:2px solid #fff;border-radius:50%;background:#1d4ed8;color:#fff;font:700 11px/1 Inter, sans-serif;box-shadow:0 3px 12px #0f172a66">${label}</span>`,
+    iconSize: [diameter, diameter],
+    iconAnchor: [diameter / 2, diameter / 2],
+  });
+}
+
+function ViewportSync({ onChange }: { onChange: (viewport: Viewport) => void }) {
+  const map = useMap();
+  useEffect(() => {
+    const bounds = map.getBounds();
+    onChange({
+      south: bounds.getSouth(), north: bounds.getNorth(),
+      west: bounds.getWest(), east: bounds.getEast(), zoom: map.getZoom(),
+    });
+  }, [map, onChange]);
+  useMapEvents({
+    moveend: (event) => {
+      const bounds: LatLngBounds = event.target.getBounds();
+      onChange({
+        south: bounds.getSouth(), north: bounds.getNorth(),
+        west: bounds.getWest(), east: bounds.getEast(), zoom: event.target.getZoom(),
+      });
+    },
+    zoomend: (event) => {
+      const bounds: LatLngBounds = event.target.getBounds();
+      onChange({
+        south: bounds.getSouth(), north: bounds.getNorth(),
+        west: bounds.getWest(), east: bounds.getEast(), zoom: event.target.getZoom(),
+      });
+    },
+  });
+  return null;
+}
+
+function ZoomToCluster({ cluster }: { cluster: Cluster }) {
+  const map = useMap();
+  return (
+    <div className="min-w-[150px] space-y-2 text-center">
+      <p className="m-0 text-sm font-semibold text-slate-900">
+        {cluster.stations.length.toLocaleString("en-IN")} charging stations
+      </p>
+      <p className="m-0 text-xs text-slate-600">Zoom in to see numbered station locations.</p>
+      <button
+        type="button"
+        className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white"
+        onClick={() => map.setView([cluster.latitude, cluster.longitude], Math.min(map.getZoom() + 2, 13))}
+      >
+        Zoom into this area
+      </button>
+    </div>
+  );
 }
 
 export function StaticIndiaMap() {
-  const points = INDIA_STATES.map((state) => {
-    const [x, y] = project(state.center[0], state.center[1]);
-    return { name: state.name, count: STATE_STATION_COUNTS[state.name] ?? 0, x, y };
-  });
+  const [stations, setStations] = useState<StaticStation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [viewport, setViewport] = useState<Viewport>(INITIAL_VIEWPORT);
+
+  useEffect(() => {
+    let active = true;
+    const requests = Array.from({ length: DATA_PARTS }, (_, index) =>
+      fetch(`/data/india-stations-${String(index + 1).padStart(2, "0")}.json`).then((response) => {
+        if (!response.ok) throw new Error("Station snapshot could not be loaded");
+        return response.json() as Promise<StationTuple[]>;
+      })
+    );
+    Promise.all(requests)
+      .then((parts) => {
+        if (!active) return;
+        const all = parts.flat().map(([number, id, latitude, longitude, name, city, state]) => ({
+          number, id, latitude, longitude, name, city, state,
+        }));
+        setStations(all);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLoadError(true);
+        setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const visibleStations = useMemo(() => stations.filter((station) =>
+    station.latitude >= viewport.south - 0.2 &&
+    station.latitude <= viewport.north + 0.2 &&
+    station.longitude >= viewport.west - 0.2 &&
+    station.longitude <= viewport.east + 0.2
+  ), [stations, viewport]);
+
+  const clusters = useMemo(() => {
+    if (viewport.zoom >= 10) return [];
+    const cell = viewport.zoom <= 5 ? 1.2 : viewport.zoom <= 6 ? 0.65 : viewport.zoom <= 7 ? 0.32 : 0.14;
+    const buckets = new Map<string, StaticStation[]>();
+    for (const station of visibleStations) {
+      const latCell = Math.floor(station.latitude / cell);
+      const lonCell = Math.floor(station.longitude / cell);
+      const key = `${latCell}:${lonCell}`;
+      const bucket = buckets.get(key);
+      if (bucket) bucket.push(station);
+      else buckets.set(key, [station]);
+    }
+    const result: Cluster[] = [];
+    for (const [key, bucket] of buckets) {
+      if (bucket.length === 1) continue;
+      result.push({
+        key,
+        latitude: bucket.reduce((sum, station) => sum + station.latitude, 0) / bucket.length,
+        longitude: bucket.reduce((sum, station) => sum + station.longitude, 0) / bucket.length,
+        stations: bucket,
+      });
+    }
+    return result;
+  }, [visibleStations, viewport.zoom]);
+
+  const clusteredNumbers = useMemo(() => {
+    const numbers = new Set<number>();
+    for (const cluster of clusters) for (const station of cluster.stations) numbers.add(station.number);
+    return numbers;
+  }, [clusters]);
+
+  const individualStations = useMemo(() => {
+    if (viewport.zoom < 10) return visibleStations.filter((station) => !clusteredNumbers.has(station.number));
+    return visibleStations;
+  }, [visibleStations, clusteredNumbers, viewport.zoom]);
 
   return (
     <div className="overflow-hidden rounded-[16px] border border-slate-700/80 bg-[#0B1728] text-white">
-      <div className="relative px-4 pb-3 pt-4 sm:px-5">
-        <div className="pointer-events-none absolute inset-0 opacity-70" aria-hidden="true"
-          style={{ background: "radial-gradient(circle at 52% 38%, rgba(37,99,235,.22), transparent 55%)" }} />
-        <div className="relative flex items-end justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">India charging network</p>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">{TOTAL_STATIONS.toLocaleString("en-IN")}</p>
-            <p className="text-xs text-slate-400">listed charging locations</p>
-          </div>
-          <div className="rounded-xl border border-slate-700 bg-slate-800/70 px-3 py-2 text-right">
-            <p className="text-lg font-semibold tabular-nums text-blue-300">36</p>
-            <p className="text-[10px] uppercase tracking-wider text-slate-400">States & UTs</p>
-          </div>
+      <div className="flex flex-wrap items-end justify-between gap-3 px-4 pb-3 pt-4 sm:px-5">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">India charging network</p>
+          <p className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">{(stations.length || TOTAL_STATIONS).toLocaleString("en-IN")}</p>
+          <p className="text-xs text-slate-400">station coordinates in a static snapshot</p>
         </div>
-        <svg
-          viewBox="0 0 360 400"
-          role="img"
-          aria-labelledby="india-preview-title india-preview-desc"
-          className="relative mx-auto mt-2 block h-[280px] w-full max-w-[360px] sm:h-[330px]"
+        <div className="rounded-xl border border-slate-700 bg-slate-800/70 px-3 py-2 text-right">
+          <p className="text-sm font-semibold text-blue-300">Pan-India</p>
+          <p className="text-[10px] uppercase tracking-wider text-slate-400">28 States · 8 UTs</p>
+        </div>
+      </div>
+
+      <div className="relative h-[340px] w-full bg-[#dbeafe] sm:h-[390px]">
+        <MapContainer
+          bounds={INDIA_BOUNDS}
+          maxBounds={INDIA_BOUNDS}
+          maxBoundsViscosity={0.75}
+          minZoom={4}
+          maxZoom={16}
+          scrollWheelZoom
+          preferCanvas
+          style={{ height: "100%", width: "100%" }}
         >
-          <title id="india-preview-title">Static overview of ChargeWise station coverage across India</title>
-          <desc id="india-preview-desc">A non-interactive illustration with state-level station counts. It does not request live station data.</desc>
-          <defs>
-            <linearGradient id="cw-india-land" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#1E3A5F" />
-              <stop offset="100%" stopColor="#10243B" />
-            </linearGradient>
-            <radialGradient id="cw-india-glow">
-              <stop offset="0%" stopColor="#60A5FA" stopOpacity=".9" />
-              <stop offset="100%" stopColor="#2563EB" stopOpacity=".08" />
-            </radialGradient>
-          </defs>
-          <path
-            d="M73 54 L104 40 131 49 151 39 179 51 199 42 220 58 239 53 253 70 272 77 282 96 301 102 296 121 309 133 299 150 305 165 290 176 283 198 269 209 258 236 242 250 232 276 216 294 208 318 193 337 178 327 166 305 154 289 141 271 127 257 117 236 101 223 91 204 76 190 66 168 53 151 58 129 48 111 58 91 Z"
-            fill="url(#cw-india-land)" stroke="#47719A" strokeWidth="1.6" strokeLinejoin="round"
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url={import.meta.env.VITE_MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png"}
+            maxZoom={19}
           />
-          <path d="M282 112 L302 104 319 112 330 128 322 145 306 150 295 139 Z" fill="#173553" stroke="#47719A" strokeWidth="1.2" />
-          <path d="M319 151 L337 157 343 174 333 187 318 180 Z" fill="#173553" stroke="#47719A" strokeWidth="1.2" />
-          <path d="M137 283 L144 300 151 315 147 330 139 316 132 299 Z" fill="#173553" stroke="#47719A" strokeWidth="1.2" />
-          <path d="M155 333 L160 344 157 356 152 345 Z" fill="#173553" stroke="#47719A" strokeWidth="1" />
-          {points.map((point) => (
-            <g key={point.name}>
-              <circle cx={point.x} cy={point.y} r={point.count >= 1000 ? 7 : point.count >= 300 ? 5 : 3.5} fill="url(#cw-india-glow)" />
-              <circle cx={point.x} cy={point.y} r={point.count >= 1000 ? 3.2 : 2.2} fill="#93C5FD" stroke="#DBEAFE" strokeWidth=".8" />
-              <title>{point.name}: {point.count.toLocaleString("en-IN")} listed locations</title>
-            </g>
+          <ViewportSync onChange={setViewport} />
+          {clusters.map((cluster) => (
+            <Marker key={cluster.key} position={[cluster.latitude, cluster.longitude]} icon={clusterIcon(cluster.stations.length)}>
+              <Popup><ZoomToCluster cluster={cluster} /></Popup>
+            </Marker>
           ))}
-          <g fill="#CBD5E1" fontSize="8" fontFamily="Inter, sans-serif">
-            <text x="82" y="104">NORTH</text>
-            <text x="112" y="205">CENTRAL</text>
-            <text x="101" y="282">SOUTH</text>
-            <text x="282" y="91">NORTH EAST</text>
-          </g>
-        </svg>
-      </div>
-      <div className="border-t border-slate-700/80 bg-slate-900/80 px-4 py-3 sm:px-5">
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div><p className="text-xs font-semibold tabular-nums text-slate-200">4,223</p><p className="text-[10px] text-slate-500">Karnataka</p></div>
-          <div><p className="text-xs font-semibold tabular-nums text-slate-200">4,065</p><p className="text-[10px] text-slate-500">Maharashtra</p></div>
-          <div><p className="text-xs font-semibold tabular-nums text-slate-200">2,344</p><p className="text-[10px] text-slate-500">Uttar Pradesh</p></div>
+          {individualStations.map((station) => (
+            <Marker key={station.id} position={[station.latitude, station.longitude]} icon={stationIcon(station.number)}>
+              <Popup>
+                <div className="w-[min(250px,70vw)] space-y-1 text-[13px] text-slate-900">
+                  <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-blue-700">Station #{station.number.toLocaleString("en-IN")}</p>
+                  <p className="m-0 font-semibold">{station.name}</p>
+                  <p className="m-0 text-slate-600">{[station.city, station.state].filter(Boolean).join(", ")}</p>
+                  <Link to={`/stations/${station.id}`} className="mt-2 inline-flex rounded-lg bg-blue-700 px-3 py-2 font-semibold text-white">
+                    View station
+                  </Link>
+                </div>
+              </Popup>
+            </Marker>
+          ))}
+        </MapContainer>
+        <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-[10px] font-medium text-slate-700 shadow-sm">
+          {loading ? "Loading static station snapshot…" : `${visibleStations.length.toLocaleString("en-IN")} stations in view`}
         </div>
-        <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-700/60 pt-3">
-          <p className="text-[10px] leading-relaxed text-slate-400">State-level distribution · static snapshot · not live charger availability</p>
-          <span className="shrink-0 text-[10px] font-medium text-blue-300">No live data request</span>
+        <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-[10px] text-slate-700 shadow-sm">
+          {viewport.zoom >= 10 ? "Numbered stations · tap a marker for details" : "Numbered clusters · zoom in to reveal stations"}
         </div>
       </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700/80 bg-slate-900/80 px-4 py-3 sm:px-5">
+        <p className="text-[10px] leading-relaxed text-slate-400">
+          Static station snapshot · Map references are numbered · Not live charger availability
+        </p>
+        <span className="text-[10px] font-medium text-blue-300">All {TOTAL_STATIONS.toLocaleString("en-IN")} locations included</span>
+      </div>
+      {loadError && (
+        <p className="border-t border-amber-400/30 bg-amber-950/40 px-4 py-2 text-xs text-amber-200">
+          The offline station snapshot could not be loaded. Please refresh to try again.
+        </p>
+      )}
     </div>
   );
 }
