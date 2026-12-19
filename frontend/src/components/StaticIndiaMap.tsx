@@ -59,7 +59,7 @@ export function StaticIndiaMap() {
         <div className="relative flex items-end justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">India charging network</p>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">27,289</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">{TOTAL_STATIONS.toLocaleString("en-IN")}</p>
             <p className="text-xs text-slate-400">listed charging locations</p>
           </div>
           <div className="rounded-xl border border-slate-700 bg-slate-800/70 px-3 py-2 text-right">
@@ -108,9 +108,16 @@ export function StaticIndiaMap() {
           </g>
         </svg>
       </div>
-      <div className="flex items-center justify-between gap-3 border-t border-slate-700/80 bg-slate-900/80 px-4 py-3 sm:px-5">
-        <p className="text-[11px] leading-relaxed text-slate-400">State-level distribution · static snapshot · not live charger availability</p>
-        <span className="shrink-0 text-[11px] font-medium text-blue-300">No live data request</span>
+      <div className="border-t border-slate-700/80 bg-slate-900/80 px-4 py-3 sm:px-5">
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div><p className="text-xs font-semibold tabular-nums text-slate-200">4,223</p><p className="text-[10px] text-slate-500">Karnataka</p></div>
+          <div><p className="text-xs font-semibold tabular-nums text-slate-200">4,065</p><p className="text-[10px] text-slate-500">Maharashtra</p></div>
+          <div><p className="text-xs font-semibold tabular-nums text-slate-200">2,344</p><p className="text-[10px] text-slate-500">Uttar Pradesh</p></div>
+        </div>
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-700/60 pt-3">
+          <p className="text-[10px] leading-relaxed text-slate-400">State-level distribution · static snapshot · not live charger availability</p>
+          <span className="shrink-0 text-[10px] font-medium text-blue-300">No live data request</span>
+        </div>
       </div>
     </div>
   );
