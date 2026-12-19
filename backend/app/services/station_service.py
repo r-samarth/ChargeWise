@@ -67,7 +67,7 @@ def _verification_percent(status_val: str, confidence_score: float | None) -> in
 def _is_open_24_hours(opening_hours: str | None) -> bool:
     if not opening_hours:
         return False
-    value = opening_hours.lower().replace("\\u2013", "-").replace("\\u2014", "-")
+    value = opening_hours.lower().replace("\u2013", "-").replace("\u2014", "-")
     import re
     return bool(
         re.search(r"\b24\s*[x/]\s*7\b", value)
