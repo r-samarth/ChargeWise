@@ -1759,16 +1759,19 @@ export default {
     const url = new URL(req.url);
     const cacheable = req.method === "GET" && !req.headers.get("Authorization")
       && PUBLIC_GET_PATHS.some((p) => url.pathname === p);
-    const cache = cacheable ? caches.default : null;
+    let cache: Cache | null = null;
+    try { cache = cacheable ? caches.default : null; } catch { cache = null; }
     const cacheKey = cacheable ? new Request(url.toString(), { method: "GET" }) : null;
     let stale: Response | null = null;
     if (cache && cacheKey) {
-      const hit = await cache.match(cacheKey);
-      if (hit) {
-        const age = Date.now() - Number(hit.headers.get("x-cached-at") ?? 0);
-        if (age < 5 * 60_000) return hit;
-        stale = hit;
-      }
+      try {
+        const hit = await cache.match(cacheKey);
+        if (hit) {
+          const age = Date.now() - Number(hit.headers.get("x-cached-at") ?? 0);
+          if (age < 5 * 60_000) return hit;
+          stale = hit;
+        }
+      } catch { cache = null; }
     }
     try {
       const res = await route(req, env);
