@@ -7,6 +7,7 @@ import {
   verificationPercent,
 } from "./lib";
 import { planTrip, type AmenityRow, type StationRow } from "./planner";
+import { REGIONS_SNAPSHOT, STATION_TOTAL_SNAPSHOT } from "./regionsSnapshot";
 
 export interface Env {
   DB: D1Database;
@@ -362,10 +363,11 @@ async function listStations(env: Env, url: URL): Promise<Response> {
   if (q.get("q")) like(["s.name", "s.address", "s.city", "s.district", "s.state"], q.get("q")!);
   if (q.get("city")) like(["s.city"], q.get("city")!);
   if (q.get("district")) like(["s.district"], q.get("district")!);
-  // Exact (case-insensitive) state match: indexable, unlike LIKE '%..%'.
-  // The frontend sends canonical state names from /stations/regions.
+  // Exact state match on the canonical name from /stations/regions.
+  // LOWER(s.state) defeated the state index and full-scanned ~29k rows per
+  // request, burning the D1 free rows-read quota (2026-12-19 outage).
   if (q.get("state")) {
-    where.push("LOWER(s.state) = LOWER(?)");
+    where.push("s.state = ?");
     params.push(q.get("state")!.trim());
   }
   // Optional map-viewport bbox: load only what is on screen, paginated.
@@ -400,39 +402,29 @@ async function listStations(env: Env, url: URL): Promise<Response> {
     where.push(sub + ")");
   }
   const whereSql = where.join(" AND ");
-  const totalRow = await env.DB.prepare(
-    `SELECT COUNT(*) AS n FROM charging_stations s WHERE ${whereSql}`,
-  ).bind(...params).first<Row>();
+  // No COUNT(*) here: counting scanned every matching row (~27k rows-read
+  // per page view) and exhausted D1's 5M/day free quota on 2026-12-19.
+  // Fetch one extra row to compute has_next; total comes from the snapshot
+  // for the unfiltered list and is null for filtered views (unknown without
+  // a scan). Edge caching (below) absorbs repeat views.
   const { results } = await env.DB.prepare(
     `SELECT s.* FROM charging_stations s WHERE ${whereSql}
      ORDER BY s.confidence_score DESC, s.name ASC LIMIT ? OFFSET ?`,
-  ).bind(...params, pageSize, (page - 1) * pageSize).all<Row>();
-  const loaded = await loadStationsWithRelations(env, results);
+  ).bind(...params, pageSize + 1, (page - 1) * pageSize).all<Row>();
+  const hasNext = results.length > pageSize;
+  const pageRows = hasNext ? results.slice(0, pageSize) : results;
+  const loaded = await loadStationsWithRelations(env, pageRows);
+  const unfiltered = where.length === 1; // only s.is_active = 1
   return json({
     items: loaded.map((x) => stationOut(x.station, x.operator, x.connectors)),
-    total: totalRow?.n ?? 0, page, page_size: pageSize,
-    has_next: page * pageSize < (totalRow?.n ?? 0),
+    total: unfiltered ? STATION_TOTAL_SNAPSHOT : null,
+    page, page_size: pageSize, has_next: hasNext,
   }, 200, PUBLIC_CACHE);
 }
 
-async function stationRegions(env: Env): Promise<Response> {
-  const { results } = await env.DB.prepare(
-    `SELECT state, district, COUNT(*) AS n FROM charging_stations
-     WHERE is_active = 1 GROUP BY state, district ORDER BY state, district`,
-  ).all<Row>();
-  const states: string[] = [];
-  const districtsByState: Record<string, string[]> = {};
-  const countsByState: Record<string, number> = {};
-  for (const r of results) {
-    if (!districtsByState[r.state]) {
-      districtsByState[r.state] = [];
-      countsByState[r.state] = 0;
-      states.push(r.state);
-    }
-    districtsByState[r.state].push(r.district);
-    countsByState[r.state] += r.n;
-  }
-  return json({ states, districts_by_state: districtsByState, counts_by_state: countsByState }, 200, PUBLIC_CACHE);
+async function stationRegions(_env: Env): Promise<Response> {
+  // Snapshot, not a GROUP BY over all stations (see regionsSnapshot.ts).
+  return json(REGIONS_SNAPSHOT, 200, PUBLIC_CACHE);
 }
 
 async function nearbyStations(env: Env, url: URL): Promise<Response> {
@@ -1751,20 +1743,56 @@ async function adminRoute(req: Request, env: Env, user: Row, method: string,
   throw err(404, "Not found.");
 }
 
+const PUBLIC_GET_PATHS = [
+  "/api/v1/stations", "/api/v1/stations/regions", "/api/v1/stations/nearby",
+  "/api/v1/operators", "/api/v1/vehicles/catalog", "/api/v1/analytics/overview",
+  "/api/v1/amenities/nearby",
+];
+
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const cors = corsHeaders(req, env);
     if (req.method === "OPTIONS")
       return new Response(null, { status: 204, headers: cors });
+    // Edge-cache public GETs so repeat views cost zero D1 rows-read, and
+    // serve the last good copy if D1 is unavailable (quota/outage).
+    const url = new URL(req.url);
+    const cacheable = req.method === "GET" && !req.headers.get("Authorization")
+      && PUBLIC_GET_PATHS.some((p) => url.pathname === p);
+    const cache = cacheable ? caches.default : null;
+    const cacheKey = cacheable ? new Request(url.toString(), { method: "GET" }) : null;
+    let stale: Response | null = null;
+    if (cache && cacheKey) {
+      const hit = await cache.match(cacheKey);
+      if (hit) {
+        const age = Date.now() - Number(hit.headers.get("x-cached-at") ?? 0);
+        if (age < 5 * 60_000) return hit;
+        stale = hit;
+      }
+    }
     try {
       const res = await route(req, env);
+      if (cache && cacheKey && res.status === 200) {
+        const toStore = new Response(res.clone().body, res);
+        toStore.headers.set("x-cached-at", String(Date.now()));
+        toStore.headers.set("Cache-Control", "public, max-age=86400");
+        ctx.waitUntil(cache.put(cacheKey, toStore));
+      } else if (stale && res.status >= 500) {
+        return stale;
+      }
       const headers = new Headers(res.headers);
       for (const [k, v] of Object.entries(cors)) headers.set(k, v);
       return new Response(res.body, { status: res.status, headers });
     } catch (e) {
-      const status = e instanceof HttpError ? e.status : 500;
+      if (stale && !(e instanceof HttpError)) return stale;
+      const msg = e instanceof Error ? e.message : String(e);
+      const quota = /exceeded D1|row read limit|row write limit/i.test(msg);
+      const status = e instanceof HttpError ? e.status : quota ? 503 : 500;
       const detail = e instanceof HttpError
-        ? e.detail : "An internal server error occurred. Please retry.";
+        ? e.detail
+        : quota
+          ? "Station data is temporarily unavailable (daily free-tier data limit reached). Please retry after 5:30 AM IST."
+          : "An internal server error occurred. Please retry.";
       if (status === 500) console.error("Unhandled error:", e);
       return new Response(JSON.stringify({ detail }), {
         status,

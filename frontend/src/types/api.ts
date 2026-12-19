@@ -145,9 +145,12 @@ export interface StationDetail extends Station {
 
 export interface StationList {
   items: Station[];
-  total: number;
+  // Null for filtered views: exact filtered counts would need a full-table
+  // scan per request (D1 free rows-read quota). Use has_next for paging.
+  total: number | null;
   page: number;
   page_size: number;
+  has_next?: boolean;
 }
 
 export interface TripStop {

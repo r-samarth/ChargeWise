@@ -238,7 +238,7 @@ onChange={(e) => setQ(e.target.value)}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13.5px] font-medium text-[#475569] cw-num">
-          {data ? `Showing ${stations.length} of ${data.total} matching stations (page ${page})${isFetching ? " · updating…" : ""}` : "Loading…"}
+          {data ? `Showing ${stations.length}${data.total != null ? ` of ${data.total}` : ""} matching stations (page ${page})${isFetching ? " · updating…" : ""}` : "Loading…"}
         </p>
         <div className="flex items-center gap-2.5">
           <label htmlFor="minPower" className="text-[13px] font-medium text-[#475569]">
@@ -335,7 +335,7 @@ onChange={(e) => setQ(e.target.value)}
         </div>
       )}
 
-      {data && data.total > data.page_size && (
+      {data && (data.has_next || page > 1) && (
         <div className="flex items-center justify-center gap-3 pt-2">
           <button
             type="button"
@@ -346,11 +346,11 @@ onChange={(e) => setQ(e.target.value)}
             Previous
           </button>
           <span className="text-[13.5px] font-medium text-[#475569] cw-num">
-            Page {page} of {Math.ceil(data.total / data.page_size)}
+            Page {page}{data.total != null ? ` of ${Math.ceil(data.total / data.page_size)}` : ""}
           </span>
           <button
             type="button"
-            disabled={page * data.page_size >= data.total}
+            disabled={!data.has_next}
             onClick={() => setPage((p) => p + 1)}
             className="cw-btn-secondary"
           >
