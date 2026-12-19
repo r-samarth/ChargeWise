@@ -70,3 +70,18 @@ test("dedupe matched / pending / new thresholds", () => {
   );
   assert.equal(far.status, "new_station");
 });
+
+test("planner guardrail: only CCS2/CHAdeMO >=20kW are car stops", () => {
+  const vehicle = {
+    connector_types: ["CCS2", "CHADEMO", "TYPE_2", "BHARAT_DC_001"],
+    max_ac_power_kw: 7.2, max_dc_power_kw: 60,
+    usable_battery_kwh: 42.5, consumption_kwh_per_100km: 13.5, charging_curve_json: null,
+  };
+  const mk = (id, type, kw) => ({ id, connector_type: type, current_type: "DC",
+    power_kw: kw, operational_status: "operational", availability_status: "unknown" });
+  assert.equal(bestConnector([mk("a", "TYPE_2", 22)], vehicle, true), null);
+  assert.equal(bestConnector([mk("b", "CCS2", 7.4)], vehicle, true), null);
+  assert.equal(bestConnector([mk("c", "CCS2", null)], vehicle, true), null);
+  assert.equal(bestConnector([mk("d", "BHARAT_DC_001", 15)], vehicle, true), null);
+  assert.equal(bestConnector([mk("e", "CHADEMO", 25)], vehicle, true).connector.id, "e");
+});

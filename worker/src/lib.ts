@@ -132,7 +132,14 @@ export function bestConnector(
   const wanted = new Set(vehicle.connector_types.map((t) => t.toUpperCase()));
   let best: { connector: ConnectorLike; effectiveKw: number; isDc: boolean; score: number } | null = null;
   for (const c of connectors) {
-    if (!wanted.has(c.connector_type.toUpperCase())) continue;
+    // Car planner guardrail (cleanup 2026-12-19): only CCS2/CHAdeMO at
+    // >=20 kW count as usable trip stops. Low-power AC/LEV points, Bharat
+    // DC and unknown-power rows stay discoverable in the explorer but must
+    // never be planned as car charging stops.
+    const type = c.connector_type.toUpperCase();
+    if (type !== "CCS2" && type !== "CHADEMO") continue;
+    if (c.power_kw == null || c.power_kw < 20) continue;
+    if (!wanted.has(type)) continue;
     if (c.operational_status === "out_of_service" || c.operational_status === "maintenance") continue;
     if (c.availability_status === "unavailable") continue;
     const isDc = c.current_type === "DC" || DC_TYPES.has(c.connector_type.toUpperCase());
@@ -277,7 +284,7 @@ export const VERIFICATION_CEILING_PCT: Record<string, number> = {
   live_availability_confirmed: 98,
   operational_status_verified: 92,
   location_verified: 80,
-  listed: 78, // govt-registry/OSM listed, not live-verified; no verified badge
+  listed: 78, // ceiling only for cross-matched listed; single-source LEV downgraded in data (cleanup 2026-12-19)
   unknown_or_stale: 35,
   temporarily_unavailable: 20,
 };

@@ -302,7 +302,7 @@ async function loadStationsWithRelations(
       (ph) => `SELECT id, station_id, connector_type, current_type, power_kw,
                       connector_count, operational_status, availability_status,
                       availability_updated_at
-               FROM charging_connectors WHERE station_id IN (${ph})`,
+               FROM charging_connectors WHERE station_id IN (${ph}) AND connector_count > 0`,
       ids,
     ),
     // Only the operators these stations reference (was: whole operators table
@@ -850,8 +850,8 @@ async function planTripRoute(req: Request, env: Env, user: Row): Promise<Respons
        AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?
        AND EXISTS (SELECT 1 FROM charging_connectors c
                    WHERE c.station_id = charging_stations.id
-                     AND (c.power_kw >= 20
-                          OR (c.power_kw IS NULL AND charging_stations.charging_type IN ('DC_FAST','MIXED'))))
+                     AND c.connector_type IN ('CCS2','CHADEMO')
+                     AND c.power_kw >= 20)
        ORDER BY confidence_score DESC LIMIT 2500`,
     ).bind(latLo, latHi, lonLo, lonHi).all<Row>(),
     env.DB.prepare(
