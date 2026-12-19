@@ -243,9 +243,7 @@ export function StaticIndiaMap() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700/80 bg-slate-900/80 px-4 py-3 sm:px-5">
-        <p className="text-[10px] leading-relaxed text-slate-400">
-          Static station snapshot · Map references are numbered · Not live charger availability
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400"><span>Static station snapshot · Not live charger availability</span><span><b className="text-blue-400">●</b> Active listing</span><span><b className="text-slate-300">●</b> Inactive listing</span></div>
         <span className="text-[10px] font-medium text-blue-300">All {TOTAL_STATIONS.toLocaleString("en-IN")} locations included</span>
       </div>
       {loadError && (
