@@ -35,6 +35,49 @@ def _station_trust_note(station: ChargingStation) -> str:
     return "Listed from open registry; operator verification pending and live availability unknown."
 
 
+VERIFICATION_CEILING_PCT = {
+    "live_availability_confirmed": 98,
+    "operational_status_verified": 92,
+    "location_verified": 80,
+    "listed": 78,
+    "unknown_or_stale": 35,
+    "temporarily_unavailable": 20,
+}
+VERIFICATION_DEFAULT_PCT = {
+    "live_availability_confirmed": 95,
+    "operational_status_verified": 88,
+    "location_verified": 72,
+    "listed": 60,
+    "unknown_or_stale": 30,
+    "temporarily_unavailable": 15,
+}
+VERIFIED_STATUSES = {
+    "live_availability_confirmed", "operational_status_verified", "location_verified",
+}
+
+
+def _verification_percent(status_val: str, confidence_score: float | None) -> int:
+    ceiling = VERIFICATION_CEILING_PCT.get(status_val, 35)
+    pct = VERIFICATION_DEFAULT_PCT.get(status_val, 30)
+    if confidence_score is not None:
+        pct = confidence_score if confidence_score > 1 else confidence_score * 100
+    return round(max(0, min(ceiling, pct)))
+
+
+def _is_open_24_hours(opening_hours: str | None) -> bool:
+    if not opening_hours:
+        return False
+    value = opening_hours.lower().replace("\u2013", "-").replace("\u2014", "-")
+    import re
+    return bool(
+        re.search(r"\\b24\\s*[x/]\\s*7\\b", value)
+        or re.search(r"\\b24\\s*hours?\\b", value)
+        or re.search(r"\\bopen\\s+24\\b", value)
+        or re.search(r"\\b00:00\\s*-\\s*(24:00|23:59)\\b", value)
+        or re.search(r"\\b0:00\\s*-\\s*24:00\\b", value)
+    )
+
+
 def _is_station_stale(station: ChargingStation, stale_days: int = 180) -> bool:
     ref = station.last_verified_at or station.data_updated_at or station.updated_at
     if ref is None:
@@ -64,7 +107,10 @@ def serialize_station(station: ChargingStation, distance_km: float | None = None
         source=station.source,
         source_id=station.source_id,
         verification_status=station.verification_status,
-        confidence_score=float(station.confidence_score),
+        confidence_score=_verification_percent(station.verification_status, float(station.confidence_score)) / 100.0,
+        verification_percent=_verification_percent(station.verification_status, float(station.confidence_score)),
+        is_verified=station.verification_status in VERIFIED_STATUSES,
+        is_open_24_hours=_is_open_24_hours(station.opening_hours),
         last_verified_at=station.last_verified_at,
         data_updated_at=station.data_updated_at,
         is_active=station.is_active,
@@ -151,6 +197,7 @@ class StationService:
             total=total,
             page=page,
             page_size=page_size,
+            has_next=total > page * page_size,
         )
 
     def list_regions(self) -> dict:

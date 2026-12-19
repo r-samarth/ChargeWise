@@ -123,6 +123,9 @@ class StationOut(BaseModel):
     source_id: str
     verification_status: str
     confidence_score: float
+    verification_percent: int = 30
+    is_verified: bool = False
+    is_open_24_hours: bool = False
     last_verified_at: datetime | None = None
     data_updated_at: datetime | None = None
     is_active: bool
@@ -140,9 +143,10 @@ class StationDetailOut(StationOut):
 
 class StationListOut(BaseModel):
     items: list[StationOut]
-    total: int
+    total: int | None
     page: int
     page_size: int
+    has_next: bool = False
 
 
 class StationCreateIn(BaseModel):
@@ -152,8 +156,8 @@ class StationCreateIn(BaseModel):
     city: str = Field(min_length=2, max_length=100)
     district: str = Field(min_length=2, max_length=100)
     state: str = "Karnataka"
-    latitude: float = Field(ge=7.5, le=20.5)
-    longitude: float = Field(ge=73.5, le=85.5)
+    latitude: float = Field(ge=6.0, le=38.5)
+    longitude: float = Field(ge=68.0, le=97.5)
     charging_type: Literal["DC_FAST", "AC", "MIXED", "SWAP_OR_2W"] = "DC_FAST"
     opening_hours: str | None = None
     pricing_info: str | None = None

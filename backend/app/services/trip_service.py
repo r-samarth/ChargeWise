@@ -20,7 +20,12 @@ from app.schemas.trip import (
     TripStopOut,
 )
 from app.services.firestore_service import FirestoreService
-from app.services.station_service import serialize_amenity
+from app.services.station_service import (
+    _is_open_24_hours,
+    _verification_percent,
+    VERIFIED_STATUSES,
+    serialize_amenity,
+)
 from app.utils.geo import google_maps_nav_url
 
 
@@ -146,6 +151,9 @@ class TripService:
                     rated_power_kw=s.connector_match.rated_power_kw,
                     effective_power_kw=s.connector_match.effective_power_kw,
                     verification_status=s.station.verification_status,
+                    verification_percent=_verification_percent(s.station.verification_status, float(s.station.confidence_score)),
+                    is_verified=s.station.verification_status in VERIFIED_STATUSES,
+                    is_open_24_hours=_is_open_24_hours(s.station.opening_hours),
                     availability_status=s.connector_match.connector.availability_status,
                     distance_from_origin_km=s.distance_from_origin_km,
                     detour_km=s.detour_km,

@@ -1,4 +1,7 @@
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
+
+from app.algorithms.compatibility import match_best_connector
 
 from app.algorithms.energy import compute_leg_energy_kwh, estimate_charging_duration
 from app.integrations.elevation import ElevationSampleResult
@@ -176,3 +179,82 @@ def test_mysuru_to_mangaluru_tiago_needs_stop_and_handles_osrm_fallback(
         assert incompat.status_code == 200
         assert incompat.json()["feasible"] is False
         assert "No compatible" in (incompat.json()["failure_reason"] or "")
+
+
+
+def test_planner_only_uses_ccs2_or_chademo_at_least_20kw():
+    vehicle = SimpleNamespace(
+        connector_types=["CCS2", "CHADEMO", "TYPE_2"],
+        max_dc_power_kw=60.0,
+        max_ac_power_kw=22.0,
+    )
+    station = SimpleNamespace(
+        is_active=True,
+        verification_status="location_verified",
+        connectors=[
+            SimpleNamespace(
+                connector_type="CCS2",
+                current_type="DC",
+                power_kw=19.0,
+                operational_status="operational",
+                availability_status="available",
+            ),
+            SimpleNamespace(
+                connector_type="TYPE_2",
+                current_type="AC",
+                power_kw=22.0,
+                operational_status="operational",
+                availability_status="available",
+            ),
+            SimpleNamespace(
+                connector_type="CHADEMO",
+                current_type="DC",
+                power_kw=50.0,
+                operational_status="operational",
+                availability_status="available",
+            ),
+        ],
+    )
+
+    match = match_best_connector(vehicle, station)
+
+    assert match is not None
+    assert match.connector.connector_type == "CHADEMO"
+    assert match.rated_power_kw == 50.0
+
+
+def test_planner_rejects_unknown_power_and_unsupported_connectors():
+    vehicle = SimpleNamespace(
+        connector_types=["CCS2", "TYPE_2", "BHARAT_DC_001"],
+        max_dc_power_kw=60.0,
+        max_ac_power_kw=22.0,
+    )
+    station = SimpleNamespace(
+        is_active=True,
+        verification_status="location_verified",
+        connectors=[
+            SimpleNamespace(
+                connector_type="CCS2",
+                current_type="DC",
+                power_kw=None,
+                operational_status="operational",
+                availability_status="available",
+            ),
+            SimpleNamespace(
+                connector_type="TYPE_2",
+                current_type="AC",
+                power_kw=22.0,
+                operational_status="operational",
+                availability_status="available",
+            ),
+            SimpleNamespace(
+                connector_type="BHARAT_DC_001",
+                current_type="DC",
+                power_kw=30.0,
+                operational_status="operational",
+                availability_status="available",
+            ),
+        ],
+    )
+
+    assert match_best_connector(vehicle, station) is None
