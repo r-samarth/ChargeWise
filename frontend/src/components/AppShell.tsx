@@ -210,7 +210,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <p className="mt-1 text-amber-900">
               {apiStatus.wakingBackup
                 ? "Render may be starting after a period of inactivity. This read request is waiting and will retry once if needed."
-                : "Read requests are being served by Render while the primary service recovers. Its station data may be older or less complete. Account changes and trip saves still go to the primary service."}
+                : "Read-only requests are being served by Render while Cloudflare recovers. Changes and trip saves are temporarily blocked; they are not sent to Render or queued. Retry them after the primary service recovers."}
             </p>
           </div>
         )}

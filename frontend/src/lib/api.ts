@@ -240,12 +240,23 @@ export async function apiRequest<T>(
     fetchBody = JSON.stringify(body);
   }
 
-  const canFailOver = method === "GET" && Boolean(FALLBACK_API_BASE) &&
+  const hasFallback = Boolean(FALLBACK_API_BASE) &&
     FALLBACK_API_BASE !== PRIMARY_API_BASE;
+  const canFailOver = method === "GET" && hasFallback;
+  const primaryCircuitOpen = hasFallback && isPrimaryCircuitOpen();
+
+  // Never split writes between D1 and Postgres. Once a transient primary
+  // outage is known, block subsequent mutations locally until the primary
+  // is probed again; they are not queued or replayed against the backup.
+  if (primaryCircuitOpen && method !== "GET") {
+    throw new ApiError(
+      503,
+      "Cloudflare is temporarily unavailable. This change was not sent to the backup server or queued. Please retry after the primary service recovers.",
+    );
+  }
 
   // While the primary circuit is open, use the backup for reads first.
-  // Mutations never fail over: D1 and Postgres are separate databases.
-  if (canFailOver && isPrimaryCircuitOpen()) {
+  if (canFailOver && primaryCircuitOpen) {
     try {
       const result = await requestBackupWithRetry<T>(path, headers, fetchBody, signal);
       publishBackend("backup");
@@ -277,9 +288,11 @@ export async function apiRequest<T>(
     markPrimaryHealthy();
     return result;
   } catch (primaryError) {
-    if (!canFailOver || !isRetryable(primaryError)) throw primaryError;
+    if (!isRetryable(primaryError)) throw primaryError;
 
-    openPrimaryCircuit();
+    if (hasFallback) openPrimaryCircuit();
+    if (!canFailOver) throw primaryError;
+
     try {
       const result = await requestBackupWithRetry<T>(path, headers, fetchBody, signal);
       publishBackend("backup");
