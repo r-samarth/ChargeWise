@@ -106,17 +106,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="flex items-center gap-2.5 font-bold text-[18px] text-[#0F172A] tracking-tight"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              <span
-                className="w-[32px] h-[32px] rounded-full text-white inline-flex items-center justify-center shadow-sm"
-                style={{
-                  background: "linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)",
-                  boxShadow: "0 4px 12px rgba(37, 99, 235, 0.35), inset 0 1px 0 rgba(255,255,255,0.3)",
-                }}
-              >
-                <Zap size={16} aria-hidden="true" />
-              </span>
-              <span>ChargeWise</span>
-              <span className="hidden sm:inline-flex cw-pill cw-pill-accent">Pan-India</span>
+              <img
+                src="/chargewise-logo.svg"
+                alt="ChargeWise — Go farther. Charge smarter."
+                className="h-[42px] w-[178px] object-contain"
+                width="178"
+                height="42"
+                fetchPriority="high"
+              />
             </Link>
 
             <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1.5">
@@ -292,9 +289,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <footer className="mt-16 pb-24 lg:pb-0 border-t border-white/80 bg-white/60 backdrop-blur-xl">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[13px] text-[#475569]">
           <div className="space-y-1">
-            <p className="font-semibold text-[#0F172A]">
-              ChargeWise — Go farther. Charge smarter.
-            </p>
+            <img
+              src="/chargewise-logo.svg"
+              alt="ChargeWise — Go farther. Charge smarter."
+              className="h-[38px] w-[162px] object-contain object-left"
+              width="162"
+              height="38"
+              loading="lazy"
+            />
             <p className="text-[#64748B]">
               Verified station provenance & deterministic trip planning across India. Live charger occupancy is never fabricated.
             </p>
