@@ -80,6 +80,8 @@ def import_snapshot() -> dict[str, int]:
         operator_rows = sqlite_rows(sqlite_db, "operators")
         amenity_rows = sqlite_rows(sqlite_db, "amenities")
         vehicle_catalog_rows = sqlite_rows(sqlite_db, "ev_vehicle_catalog")
+        source_record_rows = sqlite_rows(sqlite_db, "station_source_records")
+        verification_log_rows = sqlite_rows(sqlite_db, "station_verification_logs")
     finally:
         sqlite_db.close()
 
@@ -93,7 +95,10 @@ def import_snapshot() -> dict[str, int]:
         "active_stations_in_snapshot": active_count,
         "stations_upserted": 0,
         "connectors_upserted": 0,
+        "connectors_reused_for_existing_station": 0,
         "operators_upserted": 0,
+        "source_records_upserted": 0,
+        "verification_logs_upserted": 0,
         "amenities_upserted": 0,
         "vehicle_catalog_upserted": 0,
     }
@@ -196,6 +201,40 @@ def import_snapshot() -> dict[str, int]:
           rating=EXCLUDED.rating, family_friendly_tags=EXCLUDED.family_friendly_tags,
           source=EXCLUDED.source, source_id=EXCLUDED.source_id,
           updated_at=EXCLUDED.updated_at
+    """)
+
+
+    source_record_sql = text("""
+        INSERT INTO station_source_records (
+          id, station_id, source_name, source_record_id, raw_name, raw_operator,
+          raw_address, raw_latitude, raw_longitude, raw_payload, dedupe_status,
+          match_score, match_breakdown, ingested_at
+        ) VALUES (
+          CAST(:id AS uuid), CAST(:station_id AS uuid), :source_name,
+          :source_record_id, :raw_name, :raw_operator, :raw_address,
+          :raw_latitude, :raw_longitude, CAST(:raw_payload AS jsonb),
+          :dedupe_status, :match_score, CAST(:match_breakdown AS jsonb),
+          CAST(:ingested_at AS timestamptz)
+        )
+        ON CONFLICT (source_name, source_record_id) DO UPDATE SET
+          station_id=EXCLUDED.station_id, raw_name=EXCLUDED.raw_name,
+          raw_operator=EXCLUDED.raw_operator, raw_address=EXCLUDED.raw_address,
+          raw_latitude=EXCLUDED.raw_latitude, raw_longitude=EXCLUDED.raw_longitude,
+          raw_payload=EXCLUDED.raw_payload, dedupe_status=EXCLUDED.dedupe_status,
+          match_score=EXCLUDED.match_score, match_breakdown=EXCLUDED.match_breakdown,
+          ingested_at=EXCLUDED.ingested_at
+    """)
+
+    verification_log_sql = text("""
+        INSERT INTO station_verification_logs (
+          id, station_id, previous_status, new_status, notes,
+          verified_by_user_id, verified_at
+        ) VALUES (
+          CAST(:id AS uuid), CAST(:station_id AS uuid), :previous_status,
+          :new_status, :notes, CAST(:verified_by_user_id AS uuid),
+          CAST(:verified_at AS timestamptz)
+        )
+        ON CONFLICT (id) DO NOTHING
     """)
 
     catalog_sql = text("""
@@ -312,15 +351,59 @@ def import_snapshot() -> dict[str, int]:
             conn.execute(station_sql, batch)
         stats["stations_upserted"] = len(station_params)
 
+        # Reuse existing connector UUIDs when a Render station already has the
+        # same physical connector record. This keeps old trip_stops foreign keys
+        # valid and prevents duplicate plugs after matching station IDs by source.
+        def connector_signature(row: Any, station_id: str) -> tuple[Any, ...]:
+            power = row.get("power_kw")
+            return (
+                station_id,
+                str(row.get("connector_type") or "UNKNOWN").strip().upper(),
+                str(row.get("current_type") or "DC").strip().upper(),
+                round(float(power), 2) if power is not None else None,
+                int(row.get("connector_count") or 1),
+                str(row.get("operational_status") or "unknown").strip().lower(),
+                str(row.get("availability_status") or "unknown").strip().lower(),
+            )
+
+        existing_connector_rows = conn.execute(text("""
+            SELECT id, station_id, connector_type, current_type, power_kw,
+                   connector_count, operational_status, availability_status
+            FROM charging_connectors
+        """)).mappings().all()
+        existing_connector_by_id = {str(row["id"]): row for row in existing_connector_rows}
+        connector_ids_by_signature: dict[tuple[Any, ...], list[str]] = {}
+        for row in existing_connector_rows:
+            signature = connector_signature(row, str(row["station_id"]))
+            connector_ids_by_signature.setdefault(signature, []).append(str(row["id"]))
+
         connector_params: list[dict[str, Any]] = []
         skipped_connectors = 0
+        reused_connectors = 0
+        used_connector_ids: set[str] = set()
+        connector_id_map: dict[str, str] = {}
         for row in connector_rows:
+            old_connector_id = str(row["id"])
             mapped_station_id = station_id_map.get(str(row["station_id"]))
             if not mapped_station_id:
                 skipped_connectors += 1
                 continue
+            signature = connector_signature(row, mapped_station_id)
+            direct_existing = existing_connector_by_id.get(old_connector_id)
+            if direct_existing is not None:
+                target_connector_id = old_connector_id
+            else:
+                candidates = connector_ids_by_signature.get(signature, [])
+                target_connector_id = next(
+                    (candidate for candidate in candidates if candidate not in used_connector_ids),
+                    old_connector_id,
+                )
+            if target_connector_id != old_connector_id:
+                reused_connectors += 1
+            used_connector_ids.add(target_connector_id)
+            connector_id_map[old_connector_id] = target_connector_id
             connector_params.append({
-                "id": str(row["id"]),
+                "id": target_connector_id,
                 "station_id": mapped_station_id,
                 "connector_type": clipped(row.get("connector_type") or "UNKNOWN", 40),
                 "current_type": clipped(row.get("current_type") or "DC", 8),
@@ -335,7 +418,72 @@ def import_snapshot() -> dict[str, int]:
         for batch in batches(connector_params):
             conn.execute(connector_sql, batch)
         stats["connectors_upserted"] = len(connector_params)
+        stats["connectors_reused_for_existing_station"] = reused_connectors
         stats["connectors_skipped_missing_station"] = skipped_connectors
+
+        existing_source_rows = conn.execute(text(
+            "SELECT id, source_name, source_record_id FROM station_source_records"
+        )).mappings().all()
+        source_record_ids = {
+            (row["source_name"], row["source_record_id"]): str(row["id"])
+            for row in existing_source_rows
+        }
+        source_record_params: list[dict[str, Any]] = []
+        for row in source_record_rows:
+            old_station_id = row.get("station_id")
+            source_name = clipped(row.get("source_name") or "unknown", 120)
+            source_record_id = clipped(row.get("source_record_id") or str(row["id"]), 160)
+            existing_id = source_record_ids.get((source_name, source_record_id))
+            source_record_params.append({
+                "id": existing_id or str(row["id"]),
+                "station_id": station_id_map.get(str(old_station_id)) if old_station_id else None,
+                "source_name": source_name,
+                "source_record_id": source_record_id,
+                "raw_name": row.get("raw_name"),
+                "raw_operator": row.get("raw_operator"),
+                "raw_address": row.get("raw_address"),
+                "raw_latitude": row.get("raw_latitude"),
+                "raw_longitude": row.get("raw_longitude"),
+                "raw_payload": json_text(row.get("raw_payload"), {}),
+                "dedupe_status": clipped(row.get("dedupe_status") or "matched", 32),
+                "match_score": row.get("match_score"),
+                "match_breakdown": (
+                    json_text(row.get("match_breakdown"), {})
+                    if row.get("match_breakdown") is not None else None
+                ),
+                "ingested_at": row.get("ingested_at"),
+            })
+        for batch in batches(source_record_params):
+            conn.execute(source_record_sql, batch)
+        stats["source_records_upserted"] = len(source_record_params)
+
+        valid_user_ids = {
+            str(row["id"])
+            for row in conn.execute(text("SELECT id FROM users")).mappings().all()
+        }
+        verification_log_params: list[dict[str, Any]] = []
+        for row in verification_log_rows:
+            old_station_id = str(row["station_id"])
+            mapped_station_id = station_id_map.get(old_station_id)
+            if not mapped_station_id:
+                continue
+            old_verified_by = row.get("verified_by_user_id")
+            verification_log_params.append({
+                "id": str(row["id"]),
+                "station_id": mapped_station_id,
+                "previous_status": clipped(row.get("previous_status"), 32),
+                "new_status": clipped(row.get("new_status") or "listed", 32),
+                "notes": row.get("notes"),
+                # Never copy a D1 user ID into the Render user table. Keep the
+                # attribution only if the same UUID already exists in Render.
+                "verified_by_user_id": (
+                    str(old_verified_by) if old_verified_by and str(old_verified_by) in valid_user_ids else None
+                ),
+                "verified_at": row.get("verified_at"),
+            })
+        for batch in batches(verification_log_params):
+            conn.execute(verification_log_sql, batch)
+        stats["verification_logs_upserted"] = len(verification_log_params)
 
         # Match existing amenities by source identity to avoid duplicate rows.
         existing_amenities = conn.execute(
