@@ -112,3 +112,14 @@ arrangement and Supabase development remains isolated.
 The CI workflow runs the Worker adapter unit tests without credentials and an
 optional live PostgreSQL integration test when `DATABASE_URL` is present.
 The CI PostgreSQL service is disposable and contains no production data.
+
+## Cloudflare Wrangler environments
+
+`worker/wrangler.jsonc` enables `nodejs_compat` and defines a separate
+`staging` environment with `APP_ENV=staging`. The production top-level
+configuration still declares its existing D1 binding. Before deploying the
+staging Worker, create the Hyperdrive configuration and add its ID as the
+`HYPERDRIVE` binding to the staging environment in Wrangler/Cloudflare.
+Do not reuse the production D1 binding as a staging fallback. The Worker
+returns a service-unavailable response if staging is selected without
+Hyperdrive rather than silently using another database.
