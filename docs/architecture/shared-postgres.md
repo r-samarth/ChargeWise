@@ -122,3 +122,29 @@ service boot. Use a dedicated, auditable migration job.
 - User explicitly approves merge and production deployment.
 
 Until then, D1 remains the production source of truth.
+
+
+## Development database security review (2026-12-22)
+
+The Supabase security advisor currently reports:
+
+- `public.spatial_ref_sys` has RLS disabled. Its table privileges have been revoked
+  from `PUBLIC`, `anon`, and `authenticated`, so the Data API roles cannot
+  access it. Supabase still flags it because the table-level RLS flag is off.
+  Supabase recommends the following remediation, but it has deliberately **not**
+  been executed because enabling RLS without a deliberate access policy can
+  break spatial metadata lookups:
+  `ALTER TABLE public.spatial_ref_sys ENABLE ROW LEVEL SECURITY;`
+- PostGIS exposes three `st_estimatedextent` SECURITY DEFINER overloads to
+  client roles according to the advisor. The initial hardening migration revokes
+  function execution from `PUBLIC`, `anon`, and `authenticated`; verify
+  PostGIS query functionality using the intended server runtime role before
+  granting only the specific spatial functions it needs.
+- PostGIS and pg_trgm are installed in `public`; Supabase's advisor recommends
+  keeping extensions outside exposed schemas. Moving PostGIS is not supported
+  with a simple `ALTER EXTENSION ... SET SCHEMA` on this project, so do not
+  attempt that as a routine migration.
+
+These findings are specific to the isolated development project, not the
+existing production database. Re-run Supabase security/performance advisors
+after role provisioning and before any production cutover.
