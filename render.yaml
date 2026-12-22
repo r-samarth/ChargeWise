@@ -20,44 +20,6 @@ services:
           name: ChargeWise
           property: connectionString
 
-  # Isolated preview service. This is intentionally separate from the existing
-  # production service above and is not created until this Blueprint is synced.
-  # DATABASE_URL must be set in the Render Dashboard to the Supabase Session
-  # Pooler connection string. Credentials must never be committed.
-  - type: web
-    name: ChargeWise-Staging
-    runtime: python
-    plan: free
-    region: singapore
-    repo: https://github.com/r-samarth/ChargeWise
-    branch: feat/shared-postgres-platform-architecture
-    rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    autoDeploy: false
-    healthCheckPath: /health
-    envVars:
-      - key: APP_ENV
-        value: staging
-      - key: FIREBASE_PROJECT_ID
-        value: chargewise-7e46f
-      - key: CORS_ORIGINS
-        value: http://localhost:5173,http://127.0.0.1:5173
-      - key: DATABASE_URL
-        sync: false
-      - key: FIREBASE_SERVICE_ACCOUNT_JSON
-        sync: false
-      - key: DB_POOL_SIZE
-        value: "3"
-      - key: DB_MAX_OVERFLOW
-        value: "2"
-      - key: DB_POOL_RECYCLE_SECONDS
-        value: "1800"
-      - key: DB_POOL_TIMEOUT_SECONDS
-        value: "30"
-      - key: DB_CONNECT_TIMEOUT_SECONDS
-        value: "10"
-
 databases:
   - name: ChargeWise
     databaseName: chargewise
