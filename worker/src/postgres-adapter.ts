@@ -25,7 +25,7 @@ function convertBooleanParams(sql: string, originalSql: string, params: unknown[
       const column = columns[i] ?? "";
       if (value.includes("?")) mark(column, offset);
       else if (BOOLEAN_COLUMNS.has(column) && /^\s*[01]\s*$/.test(value)) {
-        const start = sql.indexOf(value.trim());
+        const start = sql.indexOf(value.trim(), offset);
         if (start >= 0) sql = sql.slice(0, start) + (value.trim() === "1" ? "TRUE" : "FALSE") + sql.slice(start + value.trim().length);
       }
       offset += value.length + 1;
@@ -49,6 +49,9 @@ export function translateD1Sql(input: string, values: unknown[] = []) {
   let sql = originalSql.replace(/^INSERT\s+OR\s+IGNORE\s+INTO\s+/i, "INSERT INTO ");
   const params = [...values];
   sql = convertBooleanParams(sql, originalSql, params);
+  // SQLite and PostgreSQL both use backslash LIKE escapes, but PostgreSQL
+  // requires an explicit escape string literal to keep it a single character.
+  sql = sql.replace(/ESCAPE '\\\\'/gi, "ESCAPE E'\\\\\\\\'");
   let index = 0;
   sql = sql.replace(/\?/g, () => "$" + (++index));
   for (const column of BOOLEAN_COLUMNS) {
