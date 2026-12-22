@@ -7,59 +7,54 @@ const BOOLEAN_COLUMNS = new Set([
   "is_active", "pricing_verified", "read", "is_backup", "is_saved", "is_default",
 ]);
 
-/**
- * Translate the small D1 SQL subset used by the existing Worker into PostgreSQL.
- * Keep the route layer independent from the database driver during migration.
- */
-export function translateD1Sql(input: string, values: unknown[] = []) {
-  let sql = input.trim().replace(/;\s*$/, "");
-  const ignoredInsert = /^INSERT\s+OR\s+IGNORE\s+INTO\s+/i.test(sql);
-  sql = sql.replace(/^INSERT\s+OR\s+IGNORE\s+INTO\s+/i, "INSERT INTO ");
-
-  // D1's positional placeholders are converted to node-postgres parameters.
-  const placeholderIndexes: number[] = [];
-  let index = 0;
-  sql = sql.replace(/\?/g, () => {
-    placeholderIndexes.push(++index);
-    return "$" + index;
-  });
-
-  const params = [...values];
-  const markBooleanParam = (column: string, placeholderOffset: number) => {
+function convertBooleanParams(sql: string, originalSql: string, params: unknown[]) {
+  const mark = (column: string, offset: number) => {
     if (!BOOLEAN_COLUMNS.has(column.toLowerCase())) return;
-    const before = input.slice(0, placeholderOffset);
-    const parameterIndex = (before.match(/\?/g) ?? []).length;
-    if (parameterIndex < params.length && (params[parameterIndex] === 0 || params[parameterIndex] === 1)) {
-      params[parameterIndex] = params[parameterIndex] === 1;
+    const ordinal = (originalSql.slice(0, offset).match(/\?/g) ?? []).length;
+    if (ordinal < params.length && (params[ordinal] === 0 || params[ordinal] === 1)) {
+      params[ordinal] = params[ordinal] === 1;
     }
   };
 
-  // INSERT column/value pairs: translate numeric boolean bindings for PostgreSQL.
-  const insert = input.match(/INSERT(?:\s+OR\s+IGNORE)?\s+INTO\s+[\w.]+\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)/i);
+  const insert = originalSql.match(/INSERT(?:\s+OR\s+IGNORE)?\s+INTO\s+[\w.]+\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)/i);
   if (insert) {
     const columns = insert[1].split(",").map((v) => v.trim().replace(/["`]/g, "").toLowerCase());
-    const vals = insert[2].split(",");
-    let offset = input.indexOf(insert[2]);
-    vals.forEach((token, i) => {
-      if (token.includes("?")) markBooleanParam(columns[i] ?? "", offset);
-      offset += token.length + 1;
+    const values = insert[2].split(",");
+    let offset = originalSql.indexOf(insert[2]);
+    values.forEach((value, i) => {
+      const column = columns[i] ?? "";
+      if (value.includes("?")) mark(column, offset);
+      else if (BOOLEAN_COLUMNS.has(column) && /^\s*[01]\s*$/.test(value)) {
+        const start = sql.indexOf(value.trim());
+        if (start >= 0) sql = sql.slice(0, start) + (value.trim() === "1" ? "TRUE" : "FALSE") + sql.slice(start + value.trim().length);
+      }
+      offset += value.length + 1;
     });
   }
 
-  // UPDATE assignments and boolean comparisons.
-  const updateSet = input.match(/\bUPDATE\s+[\w.]+\s+SET\s+([\s\S]*?)(?:\s+WHERE\s+|$)/i);
-  if (updateSet) {
-    const setText = updateSet[1];
-    const start = input.indexOf(setText);
-    for (const match of setText.matchAll(/([a-z_][\w]*)\s*=\s*\?/gi)) {
-      markBooleanParam(match[1], start + (match.index ?? 0) + match[0].lastIndexOf("?"));
+  const update = originalSql.match(/\bUPDATE\s+[\w.]+\s+SET\s+([\s\S]*?)(?:\s+WHERE\s+|$)/i);
+  if (update) {
+    const start = originalSql.indexOf(update[1]);
+    for (const match of update[1].matchAll(/([a-z_][\w]*)\s*=\s*\?/gi)) {
+      mark(match[1], start + (match.index ?? 0) + match[0].lastIndexOf("?"));
     }
   }
+  return sql;
+}
+
+/** Translate the D1 SQL subset used by the Worker to PostgreSQL parameters and booleans. */
+export function translateD1Sql(input: string, values: unknown[] = []) {
+  const originalSql = input.trim().replace(/;\s*$/, "");
+  const ignoredInsert = /^INSERT\s+OR\s+IGNORE\s+INTO\s+/i.test(originalSql);
+  let sql = originalSql.replace(/^INSERT\s+OR\s+IGNORE\s+INTO\s+/i, "INSERT INTO ");
+  const params = [...values];
+  sql = convertBooleanParams(sql, originalSql, params);
+  let index = 0;
+  sql = sql.replace(/\?/g, () => "$" + (++index));
   for (const column of BOOLEAN_COLUMNS) {
     const pattern = new RegExp("\\b" + column + "\\s*=\\s*([01])\\b", "gi");
     sql = sql.replace(pattern, (_m, bit) => column + " = " + (bit === "1" ? "TRUE" : "FALSE"));
   }
-
   if (ignoredInsert && !/\bON\s+CONFLICT\b/i.test(sql)) sql += " ON CONFLICT DO NOTHING";
   return { sql, params };
 }
@@ -74,8 +69,8 @@ class PostgresPreparedStatement {
   }
 
   async all<T = Record<string, unknown>>() {
-    const translated = translateD1Sql(this.sql, this.values);
-    const result = await this.client.query(translated.sql, translated.params);
+    const query = translateD1Sql(this.sql, this.values);
+    const result = await this.client.query(query.sql, query.params);
     return { results: result.rows as T[], success: true, meta: { changes: result.rowCount ?? 0 } };
   }
 
@@ -87,8 +82,8 @@ class PostgresPreparedStatement {
   }
 
   async run() {
-    const translated = translateD1Sql(this.sql, this.values);
-    const result = await this.client.query(translated.sql, translated.params);
+    const query = translateD1Sql(this.sql, this.values);
+    const result = await this.client.query(query.sql, query.params);
     return { success: true, meta: { changes: result.rowCount ?? 0 } };
   }
 
