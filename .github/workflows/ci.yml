@@ -1,4 +1,5 @@
 name: CI
+# Re-run branch validation after the staging fail-closed guard was added.
 
 on:
   pull_request:
