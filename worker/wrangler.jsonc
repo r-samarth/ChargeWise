@@ -1,11 +1,10 @@
 {
-  // ChargeWise API — Cloudflare Workers FREE plan + D1 (no paid features).
-  // database_id is filled in by CI (worker/scripts/ensure-d1.sh) or by
-  // `wrangler d1 create chargewise` locally; the placeholder keeps the
-  // config valid for dry-runs/typechecks before the database exists.
+  // ChargeWise API. Production keeps its existing D1 binding.
+  // Staging requires a separately provisioned HYPERDRIVE binding.
   "name": "chargewise-api",
   "main": "src/index.ts",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-12-22",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "vars": {
     "APP_ENV": "production",
@@ -21,5 +20,16 @@
       "migrations_dir": "migrations"
     }
   ],
+  "env": {
+    "staging": {
+      "vars": {
+        "APP_ENV": "staging",
+        "FIREBASE_PROJECT_ID": "chargewise-7e46f",
+        "OSRM_BASE_URL": "https://router.project-osrm.org",
+        "OPEN_METEO_ELEVATION_URL": "https://api.open-meteo.com/v1/elevation",
+        "CORS_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173"
+      }
+    }
+  },
   "observability": { "enabled": true }
 }
