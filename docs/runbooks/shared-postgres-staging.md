@@ -35,6 +35,11 @@ for persistent backend services on IPv4-only networks. Keep the full URI in
 Render's secret environment variable only. The app normalizes
 `postgres://` / `postgresql://` to the psycopg SQLAlchemy driver.
 
+The staging service also marks `FIREBASE_SERVICE_ACCOUNT_JSON` as a Render-only
+secret input so Firestore-backed preferences/notification workflows can be
+exercised in staging. Copy the credential from the trusted Firebase service
+account source into Render's secret field; never copy it into GitHub or Vercel.
+
 The staging service starts FastAPI directly and does not run migrations or
 seed scripts during web-service boot. Apply reviewed migrations as a separate
 operation before the first staging health check. The database URL must point to
