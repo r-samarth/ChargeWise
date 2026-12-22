@@ -83,11 +83,15 @@ PostGIS installed. The database is empty; no D1 or Render production data has
 been copied. The schema includes the existing application entities and the
 D1-era preferences, notifications, and activity tables.
 
-The Worker currently uses the D1 API directly (`env.DB.prepare/batch`) and
-SQLite-specific SQL. It is **not yet PostgreSQL-compatible**. A real migration
-must replace the Worker persistence boundary and convert SQL semantics,
-transactions, conflict handling, booleans, JSON, pagination, and spatial
-queries. A connection-string change alone is not sufficient.
+The Worker now contains a D1-compatible PostgreSQL adapter and selects it only
+for `APP_ENV=staging` requests when a `HYPERDRIVE` binding is present. It
+translates the current route layer's positional parameters, `INSERT OR IGNORE`,
+integer boolean comparisons/bindings, and atomic `batch()` calls. Unit tests
+cover these behaviours. Production remains on D1. The live Hyperdrive binding,
+credentialed database role, and staging deployment are not yet provisioned;
+therefore the adapter has not been integration-tested against the remote
+Supabase database and is not ready for production. Full API route compatibility
+and PostGIS query parity remain explicit cutover gates.
 
 The Render FastAPI service already uses SQLAlchemy/PostGIS, but its existing
 Render database is a free Oregon instance with an expiry date. Do not treat it
