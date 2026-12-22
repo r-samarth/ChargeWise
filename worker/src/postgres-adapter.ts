@@ -98,7 +98,10 @@ class PostgresPreparedStatement {
 }
 
 export class PostgresD1Database {
-  constructor(private readonly client: Client) {}
+  private readonly client: Client;
+  constructor(client: Client) {
+    this.client = client;
+  }
 
   prepare(sql: string) {
     return new PostgresPreparedStatement(this.client as unknown as PgClientLike, sql);
