@@ -54,10 +54,15 @@ The staging service uses a deliberately small SQLAlchemy pool:
 
 ## Cloudflare Worker / Hyperdrive
 
-The current Worker implementation still uses D1 directly throughout its
-request handlers. It has **not** been migrated to PostgreSQL, and the existing
-D1 binding must remain in place until the PostgreSQL adapter and its tests are
-complete.
+The Worker now has a D1-compatible PostgreSQL adapter in
+`worker/src/postgres-adapter.ts`. Staging requests select it only when
+`APP_ENV=staging`; production continues to use the existing D1 binding. The
+adapter translates positional parameters, D1 `INSERT OR IGNORE`, integer
+boolean comparisons/bindings, and atomic `batch()` operations. Focused unit
+tests cover those translations and rollback behaviour. This is an incremental
+compatibility layer, not proof of complete dialect equivalence: the full route
+suite still needs to be exercised against a live staging database before
+cutover.
 
 The target Cloudflare connection is Hyperdrive → Supabase PostgreSQL. Cloudflare's
 Supabase integration guide explicitly recommends the **direct** database
