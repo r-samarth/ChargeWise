@@ -140,10 +140,11 @@ The Supabase security advisor currently reports:
   break spatial metadata lookups:
   `ALTER TABLE public.spatial_ref_sys ENABLE ROW LEVEL SECURITY;`
 - PostGIS exposes three `st_estimatedextent` SECURITY DEFINER overloads to
-  client roles according to the advisor. The initial hardening migration revokes
-  function execution from `PUBLIC`, `anon`, and `authenticated`; verify
-  PostGIS query functionality using the intended server runtime role before
-  granting only the specific spatial functions it needs.
+  client roles according to both the advisor and `has_function_privilege`
+  checks. A revoke attempt did not change the extension-owned ACLs (the
+  functions are owned by `supabase_admin`), so this remains unresolved and must
+  be handled by the extension owner/provider before production cutover. Do not
+  claim these functions are restricted.
 - PostGIS and pg_trgm are installed in `public`; Supabase's advisor recommends
   keeping extensions outside exposed schemas. Moving PostGIS is not supported
   with a simple `ALTER EXTENSION ... SET SCHEMA` on this project, so do not
