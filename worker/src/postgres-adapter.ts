@@ -51,7 +51,7 @@ export function translateD1Sql(input: string, values: unknown[] = []) {
   sql = convertBooleanParams(sql, originalSql, params);
   // SQLite and PostgreSQL both use backslash LIKE escapes, but PostgreSQL
   // requires an explicit escape string literal to keep it a single character.
-  sql = sql.replace(/ESCAPE '\\\\'/gi, "ESCAPE E'\\\\\\\\'");
+  sql = sql.replace(/ESCAPE '\\\\'/gi, "ESCAPE E'\\\\'");
   let index = 0;
   sql = sql.replace(/\?/g, () => "$" + (++index));
   for (const column of BOOLEAN_COLUMNS) {
