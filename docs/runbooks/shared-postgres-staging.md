@@ -1,0 +1,98 @@
+# Shared PostgreSQL staging runbook
+
+This runbook is for the isolated development project only. It does not authorize
+or perform a production cutover.
+
+## Development database
+
+- Supabase project: `chargewise-platform`
+- Project ref: `vvbntyzfwdgmgdorjdzh`
+- Region: Mumbai (`ap-south-1`)
+- Database: PostgreSQL 17 with PostGIS
+- Schema baseline: `supabase/migrations/20261222171337_initial_chargewise_shared_postgres.sql`
+- Data: schema only; no production user or station data was copied.
+
+Use Supabase Dashboard → Connect to obtain connection details. Never paste a
+password into GitHub, a source file, a Vercel `VITE_*` variable, or a pull
+request. Use separate runtime roles for Worker and Render, with only the
+application table permissions they require. Keep DDL and migration privileges
+separate from runtime credentials.
+
+## Render staging service
+
+A separate `ChargeWise-Staging` service definition is included in the root
+`render.yaml`. It uses the feature branch, Singapore region, free plan,
+`autoDeploy: false`, and a separate service name. It does not replace or
+modify the existing `ChargeWise` production service or its database.
+
+After reviewing the Blueprint diff, sync the Blueprint in Render. The staging
+service intentionally requires `DATABASE_URL` to be configured as a secret
+in the Render Dashboard before it can pass its health check.
+
+For Render, copy the Supabase **Session Pooler** connection string from
+Supabase Dashboard → Connect → Session pooler. Supabase documents this mode
+for persistent backend services on IPv4-only networks. Keep the full URI in
+Render's secret environment variable only. The app normalizes
+`postgres://` / `postgresql://` to the psycopg SQLAlchemy driver.
+
+The staging service starts FastAPI directly and does not run migrations or
+seed scripts during web-service boot. Apply reviewed migrations as a separate
+operation before the first staging health check. The database URL must point to
+the remote Supabase project; the app now fails closed if `APP_ENV=staging`
+(or `production`) is paired with localhost.
+
+The staging service uses a deliberately small SQLAlchemy pool:
+- pool size: 3
+- max overflow: 2
+- recycle: 30 minutes
+- connect timeout: 10 seconds
+
+## Cloudflare Worker / Hyperdrive
+
+The current Worker implementation still uses D1 directly throughout its
+request handlers. It has **not** been migrated to PostgreSQL, and the existing
+D1 binding must remain in place until the PostgreSQL adapter and its tests are
+complete.
+
+The target Cloudflare connection is Hyperdrive → Supabase PostgreSQL. Cloudflare's
+Supabase integration guide explicitly recommends the **direct** database
+connection string for Hyperdrive (not Supabase's pooler); Hyperdrive provides
+the Worker-side connection pooling. Create a dedicated least-privilege Worker
+database role, then create a Hyperdrive configuration using the direct host,
+port 5432, database name, role, and password. Bind the returned Hyperdrive ID
+as `HYPERDRIVE` and enable `nodejs_compat` before enabling any PostgreSQL
+code path. Keep the credential in the Hyperdrive configuration, not in Git.
+
+Do not point the production Worker at this development database. The
+PostgreSQL adapter, SQL dialect conversion, transaction semantics, and
+read/write contract tests remain required before this target can be enabled.
+
+## Vercel frontend
+
+The frontend already uses an API base URL abstraction and does not connect to
+D1 or PostgreSQL directly. Keep it that way.
+
+For an isolated preview, configure the Vercel Preview environment variable
+`VITE_PRIMARY_API_BASE_URL` to the staging API URL. Do not change the
+Production value until a separately approved cutover. Never expose
+`DATABASE_URL`, database passwords, Hyperdrive connection strings, or
+server-side Firebase credentials through any `VITE_*` variable.
+
+## Cutover gates
+
+Before merging or changing production:
+
+1. Finish and test the Worker PostgreSQL adapter against the Supabase schema.
+2. Provision separate Worker and Render runtime roles and verify their grants.
+3. Run backend migrations in a controlled migration job; do not migrate on boot.
+4. Run authenticated read/write, transaction, PostGIS, and API contract tests.
+5. Verify Render and Worker point to the same Supabase project and use distinct
+   runtime credentials.
+6. Complete a D1/legacy PostgreSQL data inventory, backup, dry-run, deduplication,
+   row-count and foreign-key reconciliation, and rollback plan.
+7. Verify staging end-to-end, including frontend previews and failure handling.
+8. Obtain explicit approval before any production secret, binding, data, or
+   deployment change.
+
+Until every gate passes, production continues to use its existing D1/Render
+arrangement and Supabase development remains isolated.
