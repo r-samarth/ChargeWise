@@ -8,9 +8,11 @@ import {
 } from "./lib";
 import { planTrip, type AmenityRow, type StationRow } from "./planner";
 import { REGIONS_SNAPSHOT, STATION_TOTAL_SNAPSHOT } from "./regionsSnapshot";
+import { connectPostgres } from "./postgres-adapter";
 
 export interface Env {
   DB: D1Database;
+  HYPERDRIVE?: Hyperdrive;
   FIREBASE_PROJECT_ID?: string;
   APP_ENV?: string;
   CORS_ORIGINS?: string;
@@ -1773,8 +1775,16 @@ export default {
         }
       } catch { cache = null; }
     }
+    let runtimeEnv = env;
     try {
-      const res = await route(req, env);
+      // Staging is fail-closed: it must use the shared PostgreSQL database.
+      // Production continues using its existing D1 binding until cutover approval.
+      if (env.APP_ENV === "staging") {
+        if (!env.HYPERDRIVE) throw new Error("Staging requires the HYPERDRIVE binding.");
+        const { database } = await connectPostgres(env.HYPERDRIVE.connectionString);
+        runtimeEnv = { ...env, DB: database as unknown as D1Database };
+      }
+      const res = await route(req, runtimeEnv);
       if (cache && cacheKey && res.status === 200) {
         const toStore = new Response(res.clone().body, res);
         toStore.headers.set("x-cached-at", String(Date.now()));
@@ -1790,12 +1800,15 @@ export default {
       if (stale && !(e instanceof HttpError)) return stale;
       const msg = e instanceof Error ? e.message : String(e);
       const quota = /exceeded D1|row read limit|row write limit/i.test(msg);
-      const status = e instanceof HttpError ? e.status : quota ? 503 : 500;
+      const sharedDatabaseUnavailable = env.APP_ENV === "staging";
+      const status = e instanceof HttpError ? e.status : (quota || sharedDatabaseUnavailable) ? 503 : 500;
       const detail = e instanceof HttpError
         ? e.detail
         : quota
           ? "Station data is temporarily unavailable (daily free-tier data limit reached). Please retry after 5:30 AM IST."
-          : "An internal server error occurred. Please retry.";
+          : sharedDatabaseUnavailable
+            ? "The shared database is temporarily unavailable. Please retry."
+            : "An internal server error occurred. Please retry.";
       if (status === 500) console.error("Unhandled error:", e);
       return new Response(JSON.stringify({ detail }), {
         status,
