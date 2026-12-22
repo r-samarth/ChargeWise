@@ -61,7 +61,12 @@ export function translateD1Sql(input: string, values: unknown[] = []) {
 
 class PostgresPreparedStatement {
   private values: unknown[] = [];
-  constructor(private readonly client: PgClientLike, private readonly sql: string) {}
+  private readonly client: PgClientLike;
+  private readonly sql: string;
+  constructor(client: PgClientLike, sql: string) {
+    this.client = client;
+    this.sql = sql;
+  }
 
   bind(...values: unknown[]) {
     this.values = values;
