@@ -19,6 +19,22 @@ jobs:
   worker:
     name: Cloudflare Worker checks
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: chargewise
+          POSTGRES_USER: chargewise
+          POSTGRES_PASSWORD: chargewise_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U chargewise -d chargewise"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://chargewise:chargewise_test@localhost:5432/chargewise
     defaults:
       run:
         working-directory: worker
