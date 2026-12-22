@@ -84,3 +84,42 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  database-migration:
+    name: Shared PostgreSQL migration validation
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: chargewise
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d chargewise"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create Supabase-compatible roles for migration test
+        env:
+          PGPASSWORD: postgres_test
+        run: |
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN;"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN;"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "CREATE ROLE service_role NOLOGIN BYPASSRLS;"
+      - name: Apply shared schema migration
+        env:
+          PGPASSWORD: postgres_test
+        run: |
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -f supabase/migrations/20261222171337_initial_chargewise_shared_postgres.sql
+      - name: Verify PostGIS and core schema
+        env:
+          PGPASSWORD: postgres_test
+        run: |
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT postgis_full_version();"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) = 16 AS expected_application_tables FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'spatial_ref_sys';"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT relrowsecurity FROM pg_class WHERE oid = 'public.charging_stations'::regclass;"
