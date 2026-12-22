@@ -81,3 +81,8 @@ test("PostgreSQL batch rolls back on the first failed statement", async () => {
     "ROLLBACK",
   ]);
 });
+
+test("converts SQLite LIKE escape syntax to PostgreSQL E-string", () => {
+  const result = translateD1Sql("SELECT * FROM charging_stations WHERE LOWER(name) LIKE LOWER(?) ESCAPE '\\\\'");
+  assert.match(result.sql, /ESCAPE E'\\\\'/);
+});
