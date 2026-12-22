@@ -20,10 +20,11 @@ separate from runtime credentials.
 
 ## Render staging service
 
-A separate `ChargeWise-Staging` service definition is included in the root
-`render.yaml`. It uses the feature branch, Singapore region, free plan,
-`autoDeploy: false`, and a separate service name. It does not replace or
-modify the existing `ChargeWise` production service or its database.
+A separate staging-only Blueprint is defined in `render.staging.yaml`.
+The existing root `render.yaml` remains dedicated to the production service
+and legacy database. The staging Blueprint is configured with
+`autoSync: false`, uses the feature branch, Singapore region, free plan, and
+`autoDeploy: false`; it does not replace or modify production.
 
 After reviewing the Blueprint diff, sync the Blueprint in Render. The staging
 service intentionally requires `DATABASE_URL` to be configured as a secret
