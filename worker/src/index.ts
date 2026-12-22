@@ -26,7 +26,13 @@ export interface Env {
 type Row = Record<string, any>;
 
 class HttpError extends Error {
-  constructor(public status: number, public detail: string) { super(detail); }
+  public status: number;
+  public detail: string;
+  constructor(status: number, detail: string) {
+    super(detail);
+    this.status = status;
+    this.detail = detail;
+  }
 }
 const err = (status: number, detail: string) => new HttpError(status, detail);
 
