@@ -106,3 +106,9 @@ Before merging or changing production:
 
 Until every gate passes, production continues to use its existing D1/Render
 arrangement and Supabase development remains isolated.
+
+## Worker adapter test coverage
+
+The CI workflow runs the Worker adapter unit tests without credentials and an
+optional live PostgreSQL integration test when `DATABASE_URL` is present.
+The CI PostgreSQL service is disposable and contains no production data.
