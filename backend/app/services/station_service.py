@@ -212,8 +212,9 @@ def serialize_station(station: ChargingStation, distance_km: float | None = None
         ],
         distance_km=distance_km,
         navigation_url=(
-            google_maps_nav_url(station.latitude, station.longitude)
-            if _station_navigation_eligible(station) else None
+            google_maps_nav_url(
+                station.latitude, station.longitude, station.name, station.address, station.google_place_id
+            ) if _station_navigation_eligible(station) else None
         ),
         trust_note=_station_trust_note(station),
     )
