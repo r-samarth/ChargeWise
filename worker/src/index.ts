@@ -3,9 +3,8 @@
 import { roleFromClaims, verifyFirebaseToken, type FirebaseClaims } from "./auth";
 import {
   canNavigateToStation, canPlanWithStation, dedupeDecision, haversineKm,
-  isOpen24Hours, isVerifiedStatus, navUrl, normalizeOperatorName, nowIso,
-  parseJson, round, stationIsVerified, stationTrustNote,
-  stationVerificationPercent, trustNote, uuid, verificationPercent,
+  isOpen24Hours, navUrl, normalizeOperatorName, nowIso, parseJson, round,
+  stationIsVerified, stationTrustNote, stationVerificationPercent, uuid,
 } from "./lib";
 import { planTrip, type AmenityRow, type StationRow } from "./planner";
 import { REGIONS_SNAPSHOT, STATION_TOTAL_SNAPSHOT } from "./regionsSnapshot";
@@ -920,15 +919,19 @@ async function planTripRoute(req: Request, env: Env, user: Row): Promise<Respons
       connector_type: s.connector.connector_type,
       rated_power_kw: s.connector.power_kw, effective_power_kw: round(s.effectiveKw, 2),
       verification_status: s.station.verification_status,
-      verification_percent: verificationPercent(s.station.verification_status, s.station.confidence_score),
-      is_verified: isVerifiedStatus(s.station.verification_status),
+      verification_percent: stationVerificationPercent(s.station),
+      is_verified: stationIsVerified(s.station),
+      audit_verdict: s.station.audit_verdict ?? null,
+      planner_eligible: canPlanWithStation(s.station),
       is_open_24_hours: isOpen24Hours(s.station.opening_hours),
       availability_status: s.connector.availability_status,
       distance_from_origin_km: round(s.alongKm, 2), detour_km: s.detourKm,
       arrival_soc_pct: round(s.arrivalSoc, 2), departure_soc_pct: round(s.departureSoc, 2),
       energy_added_kwh: s.energyAddedKwh, estimated_charge_minutes: s.chargeMinutes,
       selection_reason: s.reason,
-      navigation_url: navUrl(s.station.latitude, s.station.longitude),
+      navigation_url: canNavigateToStation(s.station)
+        ? navUrl(s.station.latitude, s.station.longitude) : null,
+      trust_note: stationTrustNote(s.station),
       operator: s.station.operator,
       nearby_amenities: s.nearbyAmenities.map((a) => amenityOut(a as Row)),
       alternatives: s.alternatives, is_backup: false,
