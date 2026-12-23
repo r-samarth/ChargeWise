@@ -112,6 +112,7 @@ export interface ConnectorLike {
   power_kw: number | null;
   operational_status: string;
   availability_status: string;
+  power_semantics?: string | null;
 }
 export interface VehicleLike {
   connector_types: string[];
