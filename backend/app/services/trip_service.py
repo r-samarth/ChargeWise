@@ -153,8 +153,12 @@ class TripService:
                     rated_power_kw=s.connector_match.rated_power_kw,
                     effective_power_kw=s.connector_match.effective_power_kw,
                     verification_status=s.station.verification_status,
-                    verification_percent=_station_verification_percent(s.station),
-                    confidence_score=_station_verification_percent(s.station) / 100.0,
+                    verification_percent=(
+                        _station_verification_percent(s.station) if s.station.audit_verdict is None else None
+                    ),
+                    confidence_score=(
+                        _station_verification_percent(s.station) / 100.0 if s.station.audit_verdict is None else None
+                    ),
                     is_verified=_station_is_verified(s.station),
                     audit_verdict=s.station.audit_verdict,
                     planner_eligible=_station_is_verified(s.station) and s.station.planner_eligible and s.station.navigation_eligible and s.station.access_level == "public",
