@@ -130,8 +130,8 @@ class StationOut(BaseModel):
     audit_verdict: str | None = None
     audit_tier: int | None = None
     access_level: str = "unknown"
-    planner_eligible: bool = False
-    navigation_eligible: bool = False
+    planner_eligible: bool | None = None
+    navigation_eligible: bool | None = None
     canonical_station_id: UUID | None = None
     google_place_id: str | None = None
     is_open_24_hours: bool = False
