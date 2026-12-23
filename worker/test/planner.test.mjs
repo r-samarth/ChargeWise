@@ -159,11 +159,13 @@ test("audited planner excludes unverified, private and aggregate-power stations"
       operational_status: "operational", availability_status: "unknown",
     }],
   });
+  const trusted = mk("trusted", "confirmed_operational", "public", true, true, "per_connector");
+  trusted.verification_status = "listed"; // the audit verdict must supersede stale legacy status
   const p = await plan(o, d, 80, [
     mk("not-found", "not_found", "public", false, false, "per_connector"),
     mk("private", "confirmed_operational", "private", true, true, "per_connector"),
     mk("aggregate-power", "confirmed_operational", "public", true, true, "aggregate"),
-    mk("trusted", "confirmed_operational", "public", true, true, "per_connector"),
+    trusted,
   ], { includeUnverified: true });
   assert.equal(p.feasible, true);
   assert.equal(p.stops[0].station.id, "trusted");
