@@ -352,7 +352,7 @@ export function canNavigateToStation(station: AuditedStationTrust): boolean {
   if (!hasStationAudit(station)) return true;
   return flagIsOn(station.navigation_eligible) &&
     ["confirmed_operational", "confirmed_location_only"].includes(station.audit_verdict ?? "") &&
-    !["private", "restricted"].includes(station.access_level ?? "unknown") &&
+    station.access_level === "public" &&
     flagIsOn(station.is_active, true);
 }
 
