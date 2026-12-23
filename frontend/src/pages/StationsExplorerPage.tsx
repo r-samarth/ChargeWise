@@ -317,7 +317,13 @@ onChange={(e) => setQ(e.target.value)}
                   {s.connectors.map((c) => (
                     <span key={c.id} className="cw-pill cw-pill-accent cw-num">
                       {c.connector_type}{" "}
-                      {c.power_kw ? `· ${c.power_kw} kW` : "· Power unknown"}
+                      {s.audit_verdict != null
+                        ? c.power_semantics === "per_connector" && c.power_kw
+                          ? `· ${c.power_kw} kW/connector`
+                          : c.power_semantics === "aggregate" && c.power_kw
+                            ? `· aggregate ${c.power_kw} kW`
+                            : "· per-gun power unknown"
+                        : c.power_kw ? `· ${c.power_kw} kW` : "· Power unknown"}
                     </span>
                   ))}
                 </div>
