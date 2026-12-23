@@ -231,7 +231,10 @@ export async function planTrip(
       continue;
     if (station.latitude < latMin - padLat || station.latitude > latMax + padLat ||
         station.longitude < lonMin - padLon || station.longitude > lonMax + padLon) continue;
-    const best = bestConnector(station.connectors, vehicle, input.preferFastDc);
+    const connectorCandidates = station.audit_verdict
+      ? station.connectors.filter((connector) => connector.power_semantics === "per_connector")
+      : station.connectors;
+    const best = bestConnector(connectorCandidates, vehicle, input.preferFastDc);
     if (!best) continue;
     // Point-to-segment projection in local km coords (vertex-only projection
     // overstates detours by up to half the vertex spacing on long routes).
