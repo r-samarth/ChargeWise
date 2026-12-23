@@ -2,7 +2,7 @@
 // algorithms/planner.py, with free-tier guards: route polyline downsampled
 // to <=250 vertices before station projection, bulk-loaded station set.
 import {
-  bestConnector, chargingMinutes, haversineKm, isOpen24Hours, isVerifiedStatus,
+  bestConnector, canPlanWithStation, chargingMinutes, haversineKm, isOpen24Hours, isVerifiedStatus,
   legEnergyKwh, navUrl, plannedDepartureSoc, round, STOP_PENALTY_MIN,
   tinyTopUpPenaltyMin, verificationPercent, VERIFICATION_PENALTY,
   type ConnectorLike, type VehicleLike,
@@ -12,6 +12,8 @@ export interface StationRow {
   id: string; name: string; city: string; district: string; state: string;
   latitude: number; longitude: number; verification_status: string;
   confidence_score?: number | null; opening_hours?: string | null;
+  audit_verdict?: string | null; planner_eligible?: boolean | number | null;
+  access_level?: string | null; is_active?: boolean | number | null;
   operator: unknown; connectors: ConnectorLike[];
 }
 export interface AmenityRow {
@@ -223,6 +225,7 @@ export async function planTrip(
   let candidates: Candidate[] = [];
   for (const station of stations) {
     if (station.verification_status === "temporarily_unavailable") continue;
+    if (!canPlanWithStation(station)) continue;
     if (!input.includeUnverified &&
         (station.verification_status === "listed" || station.verification_status === "unknown_or_stale"))
       continue;
