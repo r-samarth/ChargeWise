@@ -124,3 +124,50 @@ staging Worker, create the Hyperdrive configuration and add its ID as the
 Do not reuse the production D1 binding as a staging fallback. The Worker
 returns a service-unavailable response if staging is selected without
 Hyperdrive rather than silently using another database.
+
+
+## Station audit and data-quality rollout
+
+The staging database has the audit schema and a prepared batch record for
+`ChargePakka Station Verification Final PDF.pdf` (report version
+`2026-12-23-final`, baseline 27,289 active stations). The PDF SHA-256 is
+`3db4adfbe3cf5e573adcd54d81e5a87b05c7b4077353be1ed8b659d4cd384077`.
+
+The current production D1 read-only inventory is 29,682 total station rows:
+27,289 active and 2,393 inactive. The 27,289 active count exactly matches the
+report's audited universe; do not treat inactive rows as extra active stations.
+The report also calls out a homepage snapshot of 27,291 and 295 ID-churn
+records; reconcile those separately.
+
+The PDF includes station-level Appendix A entries A1-A2592 (contradicted) and
+Appendix B entries B1-B13130 (not found). It does not include per-station rows
+for the confirmed-operational, confirmed-location-only or plausible groups.
+The report names separate evidence/master.json, master.csv and corrected JSON/CSV
+files; request those source artifacts if available before assigning the remaining
+11,567 station verdicts. Never distribute aggregate counts across arbitrary
+station IDs.
+
+### Safe application sequence
+
+1. Import the active/inactive D1 baseline into Supabase staging with original
+   UUIDs, source IDs, operator relationships and connector rows. Keep the
+   production D1 database read-only.
+2. Import Appendix A/B as audit rows, retaining each report reference, baseline
+   fields, evidence URLs, corrections and unresolved notes.
+3. Match by exact coordinates plus station name/operator/city/state. Record
+   the match method and score. Ambiguous or multiple candidates stay in review.
+4. Apply a correction only when the report provides an explicit corrected value
+   and a site-specific evidence URL. Store the prior value and new value in
+   station_field_evidence. Unresolved values remain unchanged.
+5. Record duplicate groups; do not physically delete. Only after manual or
+   second-source confirmation, choose a canonical row and soft-retire duplicates.
+6. Assign planner_eligible only to confirmed-operational public stations with
+   valid CCS2/CHAdeMO connectors >=20 kW and per-connector power evidence.
+   Assign navigation_eligible only when the destination pin is supported.
+7. Reconcile counts, coordinates, connector counts and a sample of route plans.
+   Do not merge or deploy this staging dataset into production without explicit
+   approval.
+
+Current staging has the trust schema and prepared audit batch but no station
+rows or imported audit entries. New rows default to pending and fail closed in
+the planner/navigation gates.
