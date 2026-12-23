@@ -61,6 +61,21 @@ class ChargingStation(Base, TimestampMixin):
     last_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     data_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    audit_verdict: Mapped[str] = mapped_column(String(32), nullable=False, default="pending", index=True)
+    audit_tier: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    audit_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    audit_report_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    audit_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    access_level: Mapped[str] = mapped_column(String(24), nullable=False, default="unknown")
+    planner_eligible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    navigation_eligible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    canonical_station_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("charging_stations.id", ondelete="SET NULL"), nullable=True
+    )
+    duplicate_group_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retirement_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    google_place_id: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     operator = relationship("Operator", back_populates="stations")
     connectors = relationship(
@@ -88,6 +103,8 @@ class ChargingConnector(Base, TimestampMixin):
     availability_updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    power_semantics: Mapped[str] = mapped_column(String(24), nullable=False, default="unknown")
+    power_evidence_url: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     station = relationship("ChargingStation", back_populates="connectors")
 
