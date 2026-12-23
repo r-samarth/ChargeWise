@@ -123,8 +123,8 @@ class StationOut(BaseModel):
     source: str
     source_id: str
     verification_status: str
-    confidence_score: float
-    verification_percent: int = 30
+    confidence_score: float | None = None
+    verification_percent: int | None = None
     is_verified: bool = False
     is_location_verified: bool = False
     audit_verdict: str | None = None
