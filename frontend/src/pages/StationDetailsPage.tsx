@@ -43,7 +43,7 @@ export function StationDetailsPage() {
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <VerificationBadge status={station.verification_status} confidenceScore={station.confidence_score} />
+            <VerificationBadge status={station.verification_status} confidenceScore={station.confidence_score} auditVerdict={station.audit_verdict} />
             <VerificationPercentBadge confidenceScore={station.confidence_score} />
             <OpeningHoursBadge openingHours={station.opening_hours} />
             <span className="cw-pill cw-pill-accent cw-num">
