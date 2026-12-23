@@ -171,8 +171,8 @@ function stationOut(s: Row, operator: Row | null, connectors: Row[], distanceKm?
     audit_verdict: s.audit_verdict ?? null,
     audit_tier: s.audit_tier ?? null,
     access_level: s.access_level ?? "unknown",
-    planner_eligible: canPlanWithStation(s),
-    navigation_eligible: canNavigateToStation(s),
+    planner_eligible: s.audit_verdict == null ? null : canPlanWithStation(s),
+    navigation_eligible: s.audit_verdict == null ? null : canNavigateToStation(s),
     canonical_station_id: s.canonical_station_id ?? null,
     google_place_id: s.google_place_id ?? null,
     // 24h ONLY from explicit opening_hours, never inferred.
