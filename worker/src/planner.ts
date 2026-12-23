@@ -10,8 +10,8 @@ import {
 
 export interface StationRow {
   id: string; name: string; city: string; district: string; state: string;
-  latitude: number; longitude: number; verification_status: string;
-  confidence_score?: number | null; opening_hours?: string | null;
+  latitude: number; longitude: number; address?: string | null; google_place_id?: string | null;
+  verification_status: string; confidence_score?: number | null; opening_hours?: string | null;
   audit_verdict?: string | null; planner_eligible?: boolean | number | null;
   navigation_eligible?: boolean | number | null;
   access_level?: string | null; is_active?: boolean | number | null;
