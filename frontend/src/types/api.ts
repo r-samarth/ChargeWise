@@ -128,7 +128,7 @@ export interface Station {
   source: string;
   source_id: string;
   verification_status: string;
-  confidence_score: number;
+  confidence_score: number | null;
   audit_verdict?: "confirmed_operational" | "confirmed_location_only" | "plausible_listed" | "contradicted_field" | "not_found" | "pending" | null;
   audit_tier?: number | null;
   access_level?: "public" | "private" | "restricted" | "unknown" | string;
