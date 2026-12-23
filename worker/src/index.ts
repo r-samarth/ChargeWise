@@ -138,6 +138,7 @@ const connectorOut = (c: Row) => ({
   connector_count: c.connector_count, operational_status: c.operational_status,
   availability_status: c.availability_status,
   availability_updated_at: c.availability_updated_at,
+  power_semantics: c.power_semantics ?? "unknown",
 });
 const amenityOut = (a: Row, distanceKm?: number) => ({
   id: a.id, name: a.name, category: a.category, address: a.address, city: a.city,
@@ -320,7 +321,7 @@ async function loadStationsWithRelations(
       env,
       (ph) => `SELECT id, station_id, connector_type, current_type, power_kw,
                       connector_count, operational_status, availability_status,
-                      availability_updated_at
+                      availability_updated_at${env.APP_ENV === "staging" ? ", power_semantics, power_evidence_url" : ""}
                FROM charging_connectors WHERE station_id IN (${ph}) AND connector_count > 0`,
       ids,
     ),
