@@ -301,7 +301,7 @@ onChange={(e) => setQ(e.target.value)}
               <div className="space-y-2.5">
                 <div className="flex flex-wrap gap-1.5">
                   <VerificationBadge status={s.verification_status} confidenceScore={s.confidence_score} auditVerdict={s.audit_verdict} />
-                  <VerificationPercentBadge confidenceScore={s.confidence_score} />
+                  {s.audit_verdict == null && <VerificationPercentBadge confidenceScore={s.confidence_score} />}
                   <OpeningHoursBadge openingHours={s.opening_hours} />
                   <AvailabilityBadge
                     status={s.connectors[0]?.availability_status || "unknown"}
