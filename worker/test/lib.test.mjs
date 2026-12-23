@@ -115,6 +115,9 @@ test("audit verdicts fail closed for planning and navigation", () => {
   assert.equal(canNavigateToStation(operational), true);
   assert.equal(stationIsVerified(operational), true);
 
+  const navBlocked = { ...operational, navigation_eligible: false };
+  assert.equal(canPlanWithStation(navBlocked), false);
+
   const privateStation = {
     ...operational, access_level: "private",
   };
