@@ -336,6 +336,7 @@ export function canPlanWithStation(station: AuditedStationTrust): boolean {
   if (!hasStationAudit(station)) return true;
   return station.audit_verdict === "confirmed_operational" &&
     flagIsOn(station.planner_eligible) &&
+    flagIsOn(station.navigation_eligible) &&
     (station.access_level ?? "unknown") === "public" &&
     flagIsOn(station.is_active, true);
 }
