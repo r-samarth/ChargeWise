@@ -163,8 +163,8 @@ function stationOut(s: Row, operator: Row | null, connectors: Row[], distanceKm?
     // confidence_score is normalised to the verification ceiling so existing
     // clients rendering confidence_score*100 show a low % for unverified
     // stations; verification_percent is the explicit field for new clients.
-    confidence_score: stationVerificationPercent(s) / 100,
-    verification_percent: stationVerificationPercent(s),
+    confidence_score: s.audit_verdict == null ? stationVerificationPercent(s) / 100 : null,
+    verification_percent: s.audit_verdict == null ? stationVerificationPercent(s) : null,
     is_verified: stationIsVerified(s),
     is_location_verified: s.audit_verdict === "confirmed_location_only" ||
       (s.audit_verdict == null && s.verification_status === "location_verified"),
@@ -713,7 +713,7 @@ function tripStopOut(stop: Row, station: Row | null, operator: Row | null,
     effective_power_kw: stop.estimated_power_kw,
     verification_status: station?.verification_status ?? "unknown_or_stale",
     verification_percent: station ? stationVerificationPercent(station) : 0,
-    confidence_score: station ? stationVerificationPercent(station) / 100 : null,
+    confidence_score: station && station.audit_verdict == null ? stationVerificationPercent(station) / 100 : null,
     is_verified: station ? stationIsVerified(station) : false,
     audit_verdict: station?.audit_verdict ?? null,
     planner_eligible: station ? canPlanWithStation(station) : false,
@@ -921,7 +921,7 @@ async function planTripRoute(req: Request, env: Env, user: Row): Promise<Respons
       rated_power_kw: s.connector.power_kw, effective_power_kw: round(s.effectiveKw, 2),
       verification_status: s.station.verification_status,
       verification_percent: stationVerificationPercent(s.station),
-      confidence_score: stationVerificationPercent(s.station) / 100,
+      confidence_score: s.station.audit_verdict == null ? stationVerificationPercent(s.station) / 100 : null,
       is_verified: stationIsVerified(s.station),
       audit_verdict: s.station.audit_verdict ?? null,
       planner_eligible: canPlanWithStation(s.station),
