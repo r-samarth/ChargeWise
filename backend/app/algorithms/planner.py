@@ -129,7 +129,7 @@ def plan_charging_stops(
         )
         if dist_off_km > max_detour_km:
             continue
-        if not include_unverified and st.verification_status in {"listed", "unknown_or_stale"}:
+        if getattr(st, "audit_verdict", None) is None and not include_unverified and st.verification_status in {"listed", "unknown_or_stale"}:
             skipped_unverified += 1
             continue
         match = match_best_connector(vehicle, st, prefer_fast_dc=prefer_fast_dc)
