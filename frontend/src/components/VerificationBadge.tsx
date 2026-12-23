@@ -55,7 +55,7 @@ export function VerificationBadge({
   auditVerdict?: string | null;
 }) {
   // An audit verdict always overrides the legacy verification_status.
-  const auditCfg = auditVerdict ? AUDIT_LABELS[auditVerdict] : undefined;
+  const auditCfg = auditVerdict ? (AUDIT_LABELS[auditVerdict] || { label: "Audit status unknown · do not rely", style: "warning" as const }) : undefined;
   const downgraded = !auditCfg && confidenceScore !== undefined &&
     LABELS[status]?.style === "verified" && !isHighConfidenceVerified(status, confidenceScore);
   const cfg = auditCfg || (downgraded ? { label: "Listed · verification pending", style: "muted" as const } : LABELS[status]) || {
