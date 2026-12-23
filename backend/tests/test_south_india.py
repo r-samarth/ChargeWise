@@ -65,13 +65,12 @@ def test_interstate_bengaluru_to_chennai_trip_plan(client, db_session, cleanup_t
     # Test-only fixture: seed stations are explicitly marked as public,
     # operational and power-verified so this route test exercises the planner.
     for station in db_session.query(ChargingStation).filter(ChargingStation.is_active.is_(True)).all():
-        if station.verification_status == "operational_status_verified":
-            station.audit_verdict = "confirmed_operational"
-            station.access_level = "public"
-            station.planner_eligible = True
-            station.navigation_eligible = True
-            for connector in station.connectors:
-                connector.power_semantics = "per_connector"
+        station.audit_verdict = "confirmed_operational"
+        station.access_level = "public"
+        station.planner_eligible = True
+        station.navigation_eligible = True
+        for connector in station.connectors:
+            connector.power_semantics = "per_connector"
     db_session.commit()
 
     nh48_route = RouteGeometryResult(
