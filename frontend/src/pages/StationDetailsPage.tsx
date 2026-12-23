@@ -44,7 +44,7 @@ export function StationDetailsPage() {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <VerificationBadge status={station.verification_status} confidenceScore={station.confidence_score} auditVerdict={station.audit_verdict} />
-            <VerificationPercentBadge confidenceScore={station.confidence_score} />
+            {station.audit_verdict == null && <VerificationPercentBadge confidenceScore={station.confidence_score} />}
             <OpeningHoursBadge openingHours={station.opening_hours} />
             <span className="cw-pill cw-pill-accent cw-num">
               Confidence {Math.round(station.confidence_score * 100)}% · {station.source_records_count} source record(s)
