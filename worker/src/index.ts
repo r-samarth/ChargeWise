@@ -2,9 +2,10 @@
 // Port of the FastAPI backend preserving the /api/v1 contract.
 import { roleFromClaims, verifyFirebaseToken, type FirebaseClaims } from "./auth";
 import {
-  dedupeDecision, haversineKm, isOpen24Hours, isVerifiedStatus, navUrl,
-  normalizeOperatorName, nowIso, parseJson, round, trustNote, uuid,
-  verificationPercent,
+  canNavigateToStation, canPlanWithStation, dedupeDecision, haversineKm,
+  isOpen24Hours, isVerifiedStatus, navUrl, normalizeOperatorName, nowIso,
+  parseJson, round, stationIsVerified, stationTrustNote,
+  stationVerificationPercent, trustNote, uuid, verificationPercent,
 } from "./lib";
 import { planTrip, type AmenityRow, type StationRow } from "./planner";
 import { REGIONS_SNAPSHOT, STATION_TOTAL_SNAPSHOT } from "./regionsSnapshot";
@@ -162,17 +163,26 @@ function stationOut(s: Row, operator: Row | null, connectors: Row[], distanceKm?
     // confidence_score is normalised to the verification ceiling so existing
     // clients rendering confidence_score*100 show a low % for unverified
     // stations; verification_percent is the explicit field for new clients.
-    confidence_score: verificationPercent(s.verification_status, s.confidence_score) / 100,
-    verification_percent: verificationPercent(s.verification_status, s.confidence_score),
-    is_verified: isVerifiedStatus(s.verification_status),
+    confidence_score: stationVerificationPercent(s) / 100,
+    verification_percent: stationVerificationPercent(s),
+    is_verified: stationIsVerified(s),
+    is_location_verified: s.audit_verdict === "confirmed_location_only" ||
+      (s.audit_verdict == null && s.verification_status === "location_verified"),
+    audit_verdict: s.audit_verdict ?? null,
+    audit_tier: s.audit_tier ?? null,
+    access_level: s.access_level ?? "unknown",
+    planner_eligible: canPlanWithStation(s),
+    navigation_eligible: canNavigateToStation(s),
+    canonical_station_id: s.canonical_station_id ?? null,
+    google_place_id: s.google_place_id ?? null,
     // 24h ONLY from explicit opening_hours, never inferred.
     is_open_24_hours: isOpen24Hours(s.opening_hours),
     last_verified_at: s.last_verified_at, data_updated_at: s.data_updated_at,
     is_active: !!s.is_active,
     connectors: connectors.map(connectorOut),
     distance_km: distanceKm !== undefined ? round(distanceKm, 3) : null,
-    navigation_url: navUrl(s.latitude, s.longitude),
-    trust_note: trustNote(s.verification_status),
+    navigation_url: canNavigateToStation(s) ? navUrl(s.latitude, s.longitude) : null,
+    trust_note: stationTrustNote(s),
   };
 }
 const userOut = (u: Row) => ({
@@ -702,9 +712,10 @@ function tripStopOut(stop: Row, station: Row | null, operator: Row | null,
     rated_power_kw: connector?.power_kw ?? stop.estimated_power_kw,
     effective_power_kw: stop.estimated_power_kw,
     verification_status: station?.verification_status ?? "unknown_or_stale",
-    verification_percent: verificationPercent(
-      station?.verification_status ?? "unknown_or_stale", station?.confidence_score),
-    is_verified: isVerifiedStatus(station?.verification_status ?? ""),
+    verification_percent: station ? stationVerificationPercent(station) : 0,
+    is_verified: station ? stationIsVerified(station) : false,
+    audit_verdict: station?.audit_verdict ?? null,
+    planner_eligible: station ? canPlanWithStation(station) : false,
     is_open_24_hours: isOpen24Hours(station?.opening_hours),
     availability_status: connector?.availability_status ?? "unknown",
     distance_from_origin_km: stop.distance_from_origin_km,
@@ -713,7 +724,9 @@ function tripStopOut(stop: Row, station: Row | null, operator: Row | null,
     energy_added_kwh: stop.energy_added_kwh,
     estimated_charge_minutes: stop.estimated_charge_minutes,
     selection_reason: stop.selection_reason,
-    navigation_url: station ? navUrl(station.latitude, station.longitude) : null,
+    navigation_url: station && canNavigateToStation(station)
+      ? navUrl(station.latitude, station.longitude) : null,
+    trust_note: station ? stationTrustNote(station) : "Station record is unavailable.",
     operator: operatorOut(operator),
     nearby_amenities: amenities.map((a) => amenityOut(a)),
     alternatives: parseJson(stop.alternatives_json, []),
