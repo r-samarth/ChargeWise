@@ -45,6 +45,11 @@ def test_location_only_is_not_operationally_verified_or_plannable():
     assert _station_navigation_eligible(item) is True
     assert _station_verification_percent(item) <= 70
 
+    unknown_access = station(
+        audit_verdict="confirmed_location_only", navigation_eligible=True, access_level="unknown"
+    )
+    assert _station_navigation_eligible(unknown_access) is False
+
 
 def test_only_public_confirmed_operational_can_be_planned():
     item = station(
