@@ -54,7 +54,7 @@ class TripStopOut(BaseModel):
     planner_eligible: bool = False
     trust_note: str | None = None
     confidence_score: float | None = None
-    verification_percent: int = 30
+    verification_percent: int | None = None
     is_verified: bool = False
     is_open_24_hours: bool = False
     availability_status: str
