@@ -22,8 +22,9 @@ from app.schemas.trip import (
 from app.services.firestore_service import FirestoreService
 from app.services.station_service import (
     _is_open_24_hours,
-    _verification_percent,
-    VERIFIED_STATUSES,
+    _station_is_verified,
+    _station_navigation_eligible,
+    _station_verification_percent,
     serialize_amenity,
 )
 from app.utils.geo import google_maps_nav_url
@@ -151,8 +152,8 @@ class TripService:
                     rated_power_kw=s.connector_match.rated_power_kw,
                     effective_power_kw=s.connector_match.effective_power_kw,
                     verification_status=s.station.verification_status,
-                    verification_percent=_verification_percent(s.station.verification_status, float(s.station.confidence_score)),
-                    is_verified=s.station.verification_status in VERIFIED_STATUSES,
+                    verification_percent=_station_verification_percent(s.station),
+                    is_verified=_station_is_verified(s.station),
                     is_open_24_hours=_is_open_24_hours(s.station.opening_hours),
                     availability_status=s.connector_match.connector.availability_status,
                     distance_from_origin_km=s.distance_from_origin_km,
@@ -162,7 +163,10 @@ class TripService:
                     energy_added_kwh=s.energy_added_kwh,
                     estimated_charge_minutes=s.charge_minutes,
                     selection_reason=s.selection_reason,
-                    navigation_url=google_maps_nav_url(s.station.latitude, s.station.longitude),
+                    navigation_url=(
+                        google_maps_nav_url(s.station.latitude, s.station.longitude)
+                        if _station_navigation_eligible(s.station) else None
+                    ),
                     operator=OperatorOut.model_validate(s.station.operator) if s.station.operator else None,
                     nearby_amenities=[serialize_amenity(a, distance_km=d) for a, d in s.amenities],
                     alternatives=s.alternatives,
