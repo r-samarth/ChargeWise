@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 from app.algorithms.compatibility import match_best_connector
+from app.utils.geo import google_maps_nav_url
 from app.services.station_service import (
     _station_is_verified,
     _station_navigation_eligible,
@@ -87,3 +88,11 @@ def test_audited_connector_requires_per_connector_power_semantics():
 
     item.connectors = [per_connector]
     assert match_best_connector(vehicle, item) is not None
+
+
+def test_navigation_uses_station_name_address_and_place_id():
+    url = google_maps_nav_url(
+        12.3, 76.6, "Zeon Charging", "Mysuru Ring Road", "ChIJ-test"
+    )
+    assert "destination=Zeon+Charging%2C+Mysuru+Ring+Road" in url
+    assert "destination_place_id=ChIJ-test" in url
