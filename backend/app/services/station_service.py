@@ -90,7 +90,7 @@ def _station_navigation_eligible(station: ChargingStation) -> bool:
         return True
     return bool(
         station.navigation_eligible
-        and audit_verdict not in {"contradicted_field", "not_found", "pending"}
+        and audit_verdict in {"confirmed_operational", "confirmed_location_only"}
         and station.access_level not in {"private", "restricted"}
         and station.is_active
     )
