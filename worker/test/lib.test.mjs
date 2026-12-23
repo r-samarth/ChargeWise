@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  bestConnector, chargingMinutes, dedupeDecision, haversineKm, legEnergyKwh,
-  normalizeOperatorName, sequenceRatio,
+  bestConnector, canNavigateToStation, canPlanWithStation, chargingMinutes,
+  dedupeDecision, haversineKm, legEnergyKwh, normalizeOperatorName,
+  sequenceRatio, stationIsVerified, stationTrustNote,
 } from "../src/lib.ts";
 
 test("haversine Mysuru -> Mangaluru ~170km straight line", () => {
@@ -84,4 +85,52 @@ test("planner guardrail: only CCS2/CHAdeMO >=20kW are car stops", () => {
   assert.equal(bestConnector([mk("c", "CCS2", null)], vehicle, true), null);
   assert.equal(bestConnector([mk("d", "BHARAT_DC_001", 15)], vehicle, true), null);
   assert.equal(bestConnector([mk("e", "CHADEMO", 25)], vehicle, true).connector.id, "e");
+});
+
+
+test("audit verdicts fail closed for planning and navigation", () => {
+  const pending = {
+    audit_verdict: "pending", planner_eligible: false,
+    navigation_eligible: false, access_level: "unknown", is_active: true,
+    verification_status: "operational_status_verified", confidence_score: 0.99,
+  };
+  assert.equal(canPlanWithStation(pending), false);
+  assert.equal(canNavigateToStation(pending), false);
+  assert.equal(stationIsVerified(pending), false);
+  assert.match(stationTrustNote(pending), /audit is pending/i);
+
+  const locationOnly = {
+    ...pending, audit_verdict: "confirmed_location_only",
+    navigation_eligible: true, access_level: "public",
+  };
+  assert.equal(canPlanWithStation(locationOnly), false);
+  assert.equal(canNavigateToStation(locationOnly), true);
+  assert.equal(stationIsVerified(locationOnly), false);
+
+  const operational = {
+    ...locationOnly, audit_verdict: "confirmed_operational",
+    planner_eligible: true,
+  };
+  assert.equal(canPlanWithStation(operational), true);
+  assert.equal(canNavigateToStation(operational), true);
+  assert.equal(stationIsVerified(operational), true);
+
+  const privateStation = {
+    ...operational, access_level: "private",
+  };
+  assert.equal(canPlanWithStation(privateStation), false);
+  assert.equal(canNavigateToStation(privateStation), false);
+
+  const contradicted = {
+    ...operational, audit_verdict: "contradicted_field",
+  };
+  assert.equal(canPlanWithStation(contradicted), false);
+  assert.equal(canNavigateToStation(contradicted), false);
+});
+
+test("legacy D1 station records keep pre-audit behavior", () => {
+  const legacy = { verification_status: "operational_status_verified" };
+  assert.equal(canPlanWithStation(legacy), true);
+  assert.equal(canNavigateToStation(legacy), true);
+  assert.equal(stationIsVerified(legacy), true);
 });
