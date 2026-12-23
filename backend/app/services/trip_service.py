@@ -164,8 +164,10 @@ class TripService:
                     estimated_charge_minutes=s.charge_minutes,
                     selection_reason=s.selection_reason,
                     navigation_url=(
-                        google_maps_nav_url(s.station.latitude, s.station.longitude)
-                        if _station_navigation_eligible(s.station) else None
+                        google_maps_nav_url(
+                            s.station.latitude, s.station.longitude, s.station.name,
+                            s.station.address, s.station.google_place_id,
+                        ) if _station_navigation_eligible(s.station) else None
                     ),
                     operator=OperatorOut.model_validate(s.station.operator) if s.station.operator else None,
                     nearby_amenities=[serialize_amenity(a, distance_km=d) for a, d in s.amenities],
