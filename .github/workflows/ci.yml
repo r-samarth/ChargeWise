@@ -133,15 +133,21 @@ jobs:
           psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN;"
           psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN;"
           psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "CREATE ROLE service_role NOLOGIN BYPASSRLS;"
-      - name: Apply shared schema migration
+      - name: Apply every shared schema migration in version order
         env:
           PGPASSWORD: postgres_test
         run: |
-          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -f supabase/migrations/20261222171337_initial_chargewise_shared_postgres.sql
-      - name: Verify PostGIS and core schema
+          set -euo pipefail
+          for migration in supabase/migrations/*.sql; do
+            echo "Applying $migration"
+            psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Verify PostGIS, trust schema and runtime privileges
         env:
           PGPASSWORD: postgres_test
         run: |
           psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT postgis_full_version();"
-          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) = 16 AS expected_application_tables FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'spatial_ref_sys';"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) = 21 AS expected_application_tables FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'spatial_ref_sys';"
           psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT relrowsecurity FROM pg_class WHERE oid = 'public.charging_stations'::regclass;"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT relrowsecurity FROM pg_class WHERE oid = 'public.station_audit_import_rows'::regclass;"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT has_table_privilege('chargewise_worker', 'public.station_audit_batches', 'SELECT') AS worker_inherits_runtime_grants;"
