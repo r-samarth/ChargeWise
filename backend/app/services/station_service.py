@@ -21,6 +21,27 @@ from app.utils.geo import google_maps_nav_url
 
 
 def _station_trust_note(station: ChargingStation) -> str:
+    audit_verdict = getattr(station, "audit_verdict", None)
+    if audit_verdict is not None:
+        return {
+            "confirmed_operational": (
+                "Operational status confirmed by operator, official or recent check-in evidence. "
+                "Live connector occupancy can still change; check the operator app."
+            ),
+            "confirmed_location_only": (
+                "The charger or host location is independently confirmed, but working status is unproven. "
+                "Check with the operator before relying on it."
+            ),
+            "plausible_listed": "Listed by a registry or aggregator only; not independently confirmed.",
+            "contradicted_field": (
+                "The audit found one or more material fields contradicted. Do not use this record for "
+                "trip planning or navigation until corrected."
+            ),
+            "not_found": (
+                "No site-specific public evidence was found. This does not prove the station does not exist; "
+                "verify before relying on it."
+            ),
+        }.get(audit_verdict, "Station audit is pending; this record is not eligible for trip planning.")
     status_val = station.verification_status
     if status_val == "live_availability_confirmed":
         return "Live connector status received from an integrated feed."
@@ -54,6 +75,55 @@ VERIFICATION_DEFAULT_PCT = {
 VERIFIED_STATUSES = {
     "live_availability_confirmed", "operational_status_verified", "location_verified",
 }
+
+
+def _station_is_verified(station: ChargingStation) -> bool:
+    audit_verdict = getattr(station, "audit_verdict", None)
+    if audit_verdict is not None:
+        return audit_verdict == "confirmed_operational"
+    return station.verification_status in VERIFIED_STATUSES
+
+
+def _station_navigation_eligible(station: ChargingStation) -> bool:
+    audit_verdict = getattr(station, "audit_verdict", None)
+    if audit_verdict is None:
+        return True
+    return bool(
+        station.navigation_eligible
+        and audit_verdict in {"confirmed_operational", "confirmed_location_only"}
+        and station.access_level == "public"
+        and station.is_active
+    )
+
+
+def _station_planner_eligible(station: ChargingStation) -> bool:
+    audit_verdict = getattr(station, "audit_verdict", None)
+    if audit_verdict is None:
+        return True
+    return bool(
+        station.planner_eligible
+        and station.navigation_eligible
+        and audit_verdict == "confirmed_operational"
+        and station.access_level == "public"
+        and station.is_active
+    )
+
+
+def _station_verification_percent(station: ChargingStation) -> int:
+    audit_verdict = getattr(station, "audit_verdict", None)
+    base = _verification_percent(
+        station.verification_status,
+        float(station.confidence_score) if station.confidence_score is not None else None,
+    )
+    if audit_verdict is None:
+        return base
+    if audit_verdict == "confirmed_operational":
+        return min(base, 95)
+    if audit_verdict == "confirmed_location_only":
+        return min(base, 70)
+    if audit_verdict == "plausible_listed":
+        return min(base, 45)
+    return 0
 
 
 def _verification_percent(status_val: str, confidence_score: float | None) -> int:
@@ -106,9 +176,29 @@ def serialize_station(station: ChargingStation, distance_km: float | None = None
         source=station.source,
         source_id=station.source_id,
         verification_status=station.verification_status,
-        confidence_score=_verification_percent(station.verification_status, float(station.confidence_score)) / 100.0,
-        verification_percent=_verification_percent(station.verification_status, float(station.confidence_score)),
-        is_verified=station.verification_status in VERIFIED_STATUSES,
+        confidence_score=(
+            _station_verification_percent(station) / 100.0 if station.audit_verdict is None else None
+        ),
+        verification_percent=(
+            _station_verification_percent(station) if station.audit_verdict is None else None
+        ),
+        is_verified=_station_is_verified(station),
+        is_location_verified=(
+            station.audit_verdict == "confirmed_location_only"
+            if station.audit_verdict is not None
+            else station.verification_status == "location_verified"
+        ),
+        audit_verdict=station.audit_verdict,
+        audit_tier=station.audit_tier,
+        access_level=station.access_level,
+        planner_eligible=(
+            _station_planner_eligible(station) if station.audit_verdict is not None else None
+        ),
+        navigation_eligible=(
+            _station_navigation_eligible(station) if station.audit_verdict is not None else None
+        ),
+        canonical_station_id=station.canonical_station_id,
+        google_place_id=station.google_place_id,
         is_open_24_hours=_is_open_24_hours(station.opening_hours),
         last_verified_at=station.last_verified_at,
         data_updated_at=station.data_updated_at,
@@ -124,11 +214,16 @@ def serialize_station(station: ChargingStation, distance_km: float | None = None
                 operational_status=c.operational_status,
                 availability_status=c.availability_status,
                 availability_updated_at=c.availability_updated_at,
+                power_semantics=c.power_semantics,
             )
             for c in station.connectors
         ],
         distance_km=distance_km,
-        navigation_url=google_maps_nav_url(station.latitude, station.longitude),
+        navigation_url=(
+            google_maps_nav_url(
+                station.latitude, station.longitude, station.name, station.address, station.google_place_id
+            ) if _station_navigation_eligible(station) else None
+        ),
         trust_note=_station_trust_note(station),
     )
 

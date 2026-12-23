@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from app.algorithms.compatibility import match_best_connector
+from app.models.station import ChargingStation
 
 from app.algorithms.energy import compute_leg_energy_kwh, estimate_charging_duration
 from app.integrations.elevation import ElevationSampleResult
@@ -94,6 +95,18 @@ def test_mysuru_to_mangaluru_tiago_needs_stop_and_handles_osrm_fallback(
         )
         assert veh_resp.status_code == 201
         tiago_id = veh_resp.json()["id"]
+
+        # Test-only fixture: the curated seed rows are treated as explicitly
+        # audited public test stations. Production rows must earn these flags
+        # from the report evidence and must never inherit them from legacy status.
+        for station in db_session.query(ChargingStation).filter(ChargingStation.is_active.is_(True)).all():
+            station.audit_verdict = "confirmed_operational"
+            station.access_level = "public"
+            station.planner_eligible = True
+            station.navigation_eligible = True
+            for connector in station.connectors:
+                connector.power_semantics = "per_connector"
+        db_session.commit()
 
         # Simulate Firestore unavailable while saving trip -> PostgreSQL persistence must still succeed!
         with (

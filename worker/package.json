@@ -16,6 +16,10 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
     "typescript": "^5.9.0",
-    "wrangler": "^4.176.0"
+    "wrangler": "^4.176.0",
+    "@types/pg": "^8.15.5"
+  },
+  "dependencies": {
+    "pg": "^8.16.3"
   }
 }

@@ -2,15 +2,17 @@
 // Port of the FastAPI backend preserving the /api/v1 contract.
 import { roleFromClaims, verifyFirebaseToken, type FirebaseClaims } from "./auth";
 import {
-  dedupeDecision, haversineKm, isOpen24Hours, isVerifiedStatus, navUrl,
-  normalizeOperatorName, nowIso, parseJson, round, trustNote, uuid,
-  verificationPercent,
+  canNavigateToStation, canPlanWithStation, dedupeDecision, haversineKm,
+  isOpen24Hours, navUrl, normalizeOperatorName, nowIso, parseJson, round,
+  stationIsVerified, stationTrustNote, stationVerificationPercent, uuid,
 } from "./lib";
 import { planTrip, type AmenityRow, type StationRow } from "./planner";
 import { REGIONS_SNAPSHOT, STATION_TOTAL_SNAPSHOT } from "./regionsSnapshot";
+import { connectPostgres } from "./postgres-adapter";
 
 export interface Env {
   DB: D1Database;
+  HYPERDRIVE?: Hyperdrive;
   FIREBASE_PROJECT_ID?: string;
   APP_ENV?: string;
   CORS_ORIGINS?: string;
@@ -24,7 +26,13 @@ export interface Env {
 type Row = Record<string, any>;
 
 class HttpError extends Error {
-  constructor(public status: number, public detail: string) { super(detail); }
+  public status: number;
+  public detail: string;
+  constructor(status: number, detail: string) {
+    super(detail);
+    this.status = status;
+    this.detail = detail;
+  }
 }
 const err = (status: number, detail: string) => new HttpError(status, detail);
 
@@ -129,6 +137,7 @@ const connectorOut = (c: Row) => ({
   connector_count: c.connector_count, operational_status: c.operational_status,
   availability_status: c.availability_status,
   availability_updated_at: c.availability_updated_at,
+  power_semantics: c.power_semantics ?? "unknown",
 });
 const amenityOut = (a: Row, distanceKm?: number) => ({
   id: a.id, name: a.name, category: a.category, address: a.address, city: a.city,
@@ -154,17 +163,26 @@ function stationOut(s: Row, operator: Row | null, connectors: Row[], distanceKm?
     // confidence_score is normalised to the verification ceiling so existing
     // clients rendering confidence_score*100 show a low % for unverified
     // stations; verification_percent is the explicit field for new clients.
-    confidence_score: verificationPercent(s.verification_status, s.confidence_score) / 100,
-    verification_percent: verificationPercent(s.verification_status, s.confidence_score),
-    is_verified: isVerifiedStatus(s.verification_status),
+    confidence_score: s.audit_verdict == null ? stationVerificationPercent(s) / 100 : null,
+    verification_percent: s.audit_verdict == null ? stationVerificationPercent(s) : null,
+    is_verified: stationIsVerified(s),
+    is_location_verified: s.audit_verdict === "confirmed_location_only" ||
+      (s.audit_verdict == null && s.verification_status === "location_verified"),
+    audit_verdict: s.audit_verdict ?? null,
+    audit_tier: s.audit_tier ?? null,
+    access_level: s.access_level ?? "unknown",
+    planner_eligible: s.audit_verdict == null ? null : canPlanWithStation(s),
+    navigation_eligible: s.audit_verdict == null ? null : canNavigateToStation(s),
+    canonical_station_id: s.canonical_station_id ?? null,
+    google_place_id: s.google_place_id ?? null,
     // 24h ONLY from explicit opening_hours, never inferred.
     is_open_24_hours: isOpen24Hours(s.opening_hours),
     last_verified_at: s.last_verified_at, data_updated_at: s.data_updated_at,
     is_active: !!s.is_active,
     connectors: connectors.map(connectorOut),
     distance_km: distanceKm !== undefined ? round(distanceKm, 3) : null,
-    navigation_url: navUrl(s.latitude, s.longitude),
-    trust_note: trustNote(s.verification_status),
+    navigation_url: canNavigateToStation(s) ? navUrl(s.latitude, s.longitude, s.name, s.address, s.google_place_id) : null,
+    trust_note: stationTrustNote(s),
   };
 }
 const userOut = (u: Row) => ({
@@ -302,7 +320,7 @@ async function loadStationsWithRelations(
       env,
       (ph) => `SELECT id, station_id, connector_type, current_type, power_kw,
                       connector_count, operational_status, availability_status,
-                      availability_updated_at
+                      availability_updated_at${env.APP_ENV === "staging" ? ", power_semantics, power_evidence_url" : ""}
                FROM charging_connectors WHERE station_id IN (${ph}) AND connector_count > 0`,
       ids,
     ),
@@ -694,9 +712,11 @@ function tripStopOut(stop: Row, station: Row | null, operator: Row | null,
     rated_power_kw: connector?.power_kw ?? stop.estimated_power_kw,
     effective_power_kw: stop.estimated_power_kw,
     verification_status: station?.verification_status ?? "unknown_or_stale",
-    verification_percent: verificationPercent(
-      station?.verification_status ?? "unknown_or_stale", station?.confidence_score),
-    is_verified: isVerifiedStatus(station?.verification_status ?? ""),
+    verification_percent: station && station.audit_verdict == null ? stationVerificationPercent(station) : null,
+    confidence_score: station && station.audit_verdict == null ? stationVerificationPercent(station) / 100 : null,
+    is_verified: station ? stationIsVerified(station) : false,
+    audit_verdict: station?.audit_verdict ?? null,
+    planner_eligible: station ? canPlanWithStation(station) : false,
     is_open_24_hours: isOpen24Hours(station?.opening_hours),
     availability_status: connector?.availability_status ?? "unknown",
     distance_from_origin_km: stop.distance_from_origin_km,
@@ -705,7 +725,9 @@ function tripStopOut(stop: Row, station: Row | null, operator: Row | null,
     energy_added_kwh: stop.energy_added_kwh,
     estimated_charge_minutes: stop.estimated_charge_minutes,
     selection_reason: stop.selection_reason,
-    navigation_url: station ? navUrl(station.latitude, station.longitude) : null,
+    navigation_url: station && canNavigateToStation(station)
+      ? navUrl(station.latitude, station.longitude, station.name, station.address, station.google_place_id) : null,
+    trust_note: station ? stationTrustNote(station) : "Station record is unavailable.",
     operator: operatorOut(operator),
     nearby_amenities: amenities.map((a) => amenityOut(a)),
     alternatives: parseJson(stop.alternatives_json, []),
@@ -898,15 +920,20 @@ async function planTripRoute(req: Request, env: Env, user: Row): Promise<Respons
       connector_type: s.connector.connector_type,
       rated_power_kw: s.connector.power_kw, effective_power_kw: round(s.effectiveKw, 2),
       verification_status: s.station.verification_status,
-      verification_percent: verificationPercent(s.station.verification_status, s.station.confidence_score),
-      is_verified: isVerifiedStatus(s.station.verification_status),
+      verification_percent: s.station.audit_verdict == null ? stationVerificationPercent(s.station) : null,
+      confidence_score: s.station.audit_verdict == null ? stationVerificationPercent(s.station) / 100 : null,
+      is_verified: stationIsVerified(s.station),
+      audit_verdict: s.station.audit_verdict ?? null,
+      planner_eligible: canPlanWithStation(s.station),
       is_open_24_hours: isOpen24Hours(s.station.opening_hours),
       availability_status: s.connector.availability_status,
       distance_from_origin_km: round(s.alongKm, 2), detour_km: s.detourKm,
       arrival_soc_pct: round(s.arrivalSoc, 2), departure_soc_pct: round(s.departureSoc, 2),
       energy_added_kwh: s.energyAddedKwh, estimated_charge_minutes: s.chargeMinutes,
       selection_reason: s.reason,
-      navigation_url: navUrl(s.station.latitude, s.station.longitude),
+      navigation_url: canNavigateToStation(s.station)
+        ? navUrl(s.station.latitude, s.station.longitude, s.station.name, s.station.address, s.station.google_place_id) : null,
+      trust_note: stationTrustNote(s.station),
       operator: s.station.operator,
       nearby_amenities: s.nearbyAmenities.map((a) => amenityOut(a as Row)),
       alternatives: s.alternatives, is_backup: false,
@@ -1773,8 +1800,16 @@ export default {
         }
       } catch { cache = null; }
     }
+    let runtimeEnv = env;
     try {
-      const res = await route(req, env);
+      // Staging is fail-closed: it must use the shared PostgreSQL database.
+      // Production continues using its existing D1 binding until cutover approval.
+      if (env.APP_ENV === "staging") {
+        if (!env.HYPERDRIVE) throw new Error("Staging requires the HYPERDRIVE binding.");
+        const { database } = await connectPostgres(env.HYPERDRIVE.connectionString);
+        runtimeEnv = { ...env, DB: database as unknown as D1Database };
+      }
+      const res = await route(req, runtimeEnv);
       if (cache && cacheKey && res.status === 200) {
         const toStore = new Response(res.clone().body, res);
         toStore.headers.set("x-cached-at", String(Date.now()));
@@ -1790,12 +1825,15 @@ export default {
       if (stale && !(e instanceof HttpError)) return stale;
       const msg = e instanceof Error ? e.message : String(e);
       const quota = /exceeded D1|row read limit|row write limit/i.test(msg);
-      const status = e instanceof HttpError ? e.status : quota ? 503 : 500;
+      const sharedDatabaseUnavailable = env.APP_ENV === "staging";
+      const status = e instanceof HttpError ? e.status : (quota || sharedDatabaseUnavailable) ? 503 : 500;
       const detail = e instanceof HttpError
         ? e.detail
         : quota
           ? "Station data is temporarily unavailable (daily free-tier data limit reached). Please retry after 5:30 AM IST."
-          : "An internal server error occurred. Please retry.";
+          : sharedDatabaseUnavailable
+            ? "The shared database is temporarily unavailable. Please retry."
+            : "An internal server error occurred. Please retry.";
       if (status === 500) console.error("Unhandled error:", e);
       return new Response(JSON.stringify({ detail }), {
         status,

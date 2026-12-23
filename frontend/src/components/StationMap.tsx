@@ -151,11 +151,13 @@ export function StationMap({
           }
 
           const s = item.station;
-          const isVer = isHighConfidenceVerified(s.verification_status, s.confidence_score);
-          const maxKw = Math.max(
-            0,
-            ...s.connectors.map((c) => c.power_kw || 0)
-          );
+          const isVer = s.audit_verdict != null
+            ? s.audit_verdict === "confirmed_operational"
+            : isHighConfidenceVerified(s.verification_status, s.confidence_score);
+          const powerConnectors = s.audit_verdict != null
+            ? s.connectors.filter((c) => c.power_semantics === "per_connector")
+            : s.connectors;
+          const maxKw = Math.max(0, ...powerConnectors.map((c) => c.power_kw || 0));
           return (
             <Marker
               key={s.id}
@@ -168,7 +170,8 @@ export function StationMap({
                   <p className="text-[#45474D] m-0">
                     {s.operator?.name || "Independent"} · {s.city}, {s.state}
                   </p>
-                  <div className="flex flex-wrap gap-1"><VerificationBadge status={s.verification_status} confidenceScore={s.confidence_score} /><VerificationPercentBadge confidenceScore={s.confidence_score} /><OpeningHoursBadge openingHours={s.opening_hours} /></div>
+                  <div className="flex flex-wrap gap-1"><VerificationBadge status={s.verification_status} confidenceScore={s.confidence_score} auditVerdict={s.audit_verdict} />{s.audit_verdict == null && <VerificationPercentBadge confidenceScore={s.confidence_score} />}<OpeningHoursBadge openingHours={s.opening_hours} /></div>
+                  {s.trust_note && <p className="text-[11px] text-[#64748B] m-0">{s.trust_note}</p>}
                   <div className="pt-[4px]">
                     <Link
                       to={`/stations/${s.id}`}

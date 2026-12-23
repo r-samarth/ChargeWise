@@ -32,6 +32,8 @@ def match_best_connector(
     best: CompatibleConnectorMatch | None = None
 
     for conn in station.connectors:
+        if getattr(station, "audit_verdict", None) is not None and conn.power_semantics != "per_connector":
+            continue
         c_type = conn.connector_type.strip().upper()
         if c_type not in CAR_FAST_CONNECTOR_TYPES or c_type not in vehicle_connectors:
             continue

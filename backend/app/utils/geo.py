@@ -1,5 +1,6 @@
 import math
 from typing import Iterable
+from urllib.parse import urlencode
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -43,5 +44,18 @@ def point_to_polyline_min_distance_km(
     return round(best_dist, 3), round(best_along_km, 3)
 
 
-def google_maps_nav_url(lat: float, lon: float) -> str:
-    return f"https://www.google.com/maps/dir/?api=1&destination={lat:.6f},{lon:.6f}"
+def google_maps_nav_url(
+    lat: float,
+    lon: float,
+    name: str | None = None,
+    address: str | None = None,
+    place_id: str | None = None,
+) -> str:
+    """Prefer a named, address-backed Google Maps destination over a bare pin."""
+    destination = ", ".join(part.strip() for part in (name, address) if part and part.strip())
+    if not destination:
+        destination = f"{lat:.6f},{lon:.6f}"
+    params = {"api": "1", "destination": destination}
+    if place_id and place_id.strip():
+        params["destination_place_id"] = place_id.strip()
+    return f"https://www.google.com/maps/dir/?{urlencode(params)}"

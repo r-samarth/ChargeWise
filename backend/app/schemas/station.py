@@ -55,6 +55,7 @@ class ConnectorOut(BaseModel):
     operational_status: str
     availability_status: str
     availability_updated_at: datetime | None = None
+    power_semantics: str = "unknown"
 
 
 class ConnectorCreateIn(BaseModel):
@@ -122,9 +123,17 @@ class StationOut(BaseModel):
     source: str
     source_id: str
     verification_status: str
-    confidence_score: float
-    verification_percent: int = 30
+    confidence_score: float | None = None
+    verification_percent: int | None = None
     is_verified: bool = False
+    is_location_verified: bool = False
+    audit_verdict: str | None = None
+    audit_tier: int | None = None
+    access_level: str = "unknown"
+    planner_eligible: bool | None = None
+    navigation_eligible: bool | None = None
+    canonical_station_id: UUID | None = None
+    google_place_id: str | None = None
     is_open_24_hours: bool = False
     last_verified_at: datetime | None = None
     data_updated_at: datetime | None = None

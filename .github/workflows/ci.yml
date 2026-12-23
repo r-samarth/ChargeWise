@@ -1,0 +1,153 @@
+name: CI
+# Re-run branch validation after the staging fail-closed guard was added.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - feat/shared-postgres-platform-architecture
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  worker:
+    name: Cloudflare Worker checks
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: chargewise
+          POSTGRES_USER: chargewise
+          POSTGRES_PASSWORD: chargewise_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U chargewise -d chargewise"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://chargewise:chargewise_test@localhost:5432/chargewise
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Validate production Worker bundle without deploying
+        run: npx wrangler deploy --dry-run --outdir /tmp/chargewise-worker-production
+      - name: Validate isolated staging Worker bundle without deploying
+        run: npx wrangler deploy --dry-run --env staging --outdir /tmp/chargewise-worker-staging
+
+  backend:
+    name: FastAPI and PostGIS checks
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: chargewise
+          POSTGRES_USER: chargewise
+          POSTGRES_PASSWORD: chargewise_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U chargewise -d chargewise"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://chargewise:chargewise_test@localhost:5432/chargewise
+      APP_ENV: test
+      FIREBASE_PROJECT_ID: demo-chargewise
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: alembic upgrade head
+      - run: python scripts/seed.py
+      - run: pytest -q
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  database-migration:
+    name: Shared PostgreSQL migration validation
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: chargewise
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d chargewise"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create Supabase-compatible roles for migration test
+        env:
+          PGPASSWORD: postgres_test
+        run: |
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN;"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN;"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "CREATE ROLE service_role NOLOGIN BYPASSRLS;"
+      - name: Apply every shared schema migration in version order
+        env:
+          PGPASSWORD: postgres_test
+        run: |
+          set -euo pipefail
+          for migration in supabase/migrations/*.sql; do
+            echo "Applying $migration"
+            psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Verify PostGIS, trust schema and runtime privileges
+        env:
+          PGPASSWORD: postgres_test
+        run: |
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT postgis_full_version();"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT COUNT(*) = 21 AS expected_application_tables FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'spatial_ref_sys';"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT relrowsecurity FROM pg_class WHERE oid = 'public.charging_stations'::regclass;"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT relrowsecurity FROM pg_class WHERE oid = 'public.station_audit_import_rows'::regclass;"
+          psql -h localhost -U postgres -d chargewise -v ON_ERROR_STOP=1 -c "SELECT has_table_privilege('chargewise_worker', 'public.station_audit_batches', 'SELECT') AS worker_inherits_runtime_grants;"

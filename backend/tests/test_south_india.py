@@ -2,6 +2,7 @@ from unittest.mock import AsyncMock, patch
 
 from app.integrations.elevation import ElevationSampleResult
 from app.integrations.osrm import RouteGeometryResult
+from app.models.station import ChargingStation
 from app.utils.south_india_geo import infer_south_india_location, is_inside_south_india
 from tests.conftest import make_token
 
@@ -56,10 +57,21 @@ def test_south_india_stations_state_filter_regions_and_analytics(client):
     assert "south_india_ev_benchmark" in ov
 
 
-def test_interstate_bengaluru_to_chennai_trip_plan(client, cleanup_test_users):
+def test_interstate_bengaluru_to_chennai_trip_plan(client, db_session, cleanup_test_users):
     uid = "test-uid-si-interstate-01"
     cleanup_test_users.append(uid)
     tok = make_token(uid, "si@chargewise.in")
+
+    # Test-only fixture: this synthetic database is marked trusted solely to
+    # exercise route algorithms. Never copy these flags into production data.
+    for station in db_session.query(ChargingStation).filter(ChargingStation.is_active.is_(True)).all():
+        station.audit_verdict = "confirmed_operational"
+        station.access_level = "public"
+        station.planner_eligible = True
+        station.navigation_eligible = True
+        for connector in station.connectors:
+            connector.power_semantics = "per_connector"
+    db_session.commit()
 
     nh48_route = RouteGeometryResult(
         distance_km=346.0,

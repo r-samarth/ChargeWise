@@ -14,7 +14,10 @@ export function isHighConfidenceVerified(status: string, confidence?: number | n
   const pct = verificationPercent(confidence);
   return pct === null ? false : pct >= HIGH_CONFIDENCE_PCT;
 }
-export function isLowVerification(status: string, confidence?: number | null): boolean {
+export function isLowVerification(
+  status: string, confidence?: number | null, auditVerdict?: string | null,
+): boolean {
+  if (auditVerdict != null) return auditVerdict !== "confirmed_operational";
   if (["listed", "unknown_or_stale", "temporarily_unavailable"].includes(status)) return true;
   const pct = verificationPercent(confidence);
   return pct !== null && pct < LOW_CONFIDENCE_PCT;

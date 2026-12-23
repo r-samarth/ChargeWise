@@ -2,7 +2,7 @@
 // algorithms/planner.py, with free-tier guards: route polyline downsampled
 // to <=250 vertices before station projection, bulk-loaded station set.
 import {
-  bestConnector, chargingMinutes, haversineKm, isOpen24Hours, isVerifiedStatus,
+  bestConnector, canPlanWithStation, chargingMinutes, haversineKm, isOpen24Hours, isVerifiedStatus,
   legEnergyKwh, navUrl, plannedDepartureSoc, round, STOP_PENALTY_MIN,
   tinyTopUpPenaltyMin, verificationPercent, VERIFICATION_PENALTY,
   type ConnectorLike, type VehicleLike,
@@ -10,8 +10,11 @@ import {
 
 export interface StationRow {
   id: string; name: string; city: string; district: string; state: string;
-  latitude: number; longitude: number; verification_status: string;
-  confidence_score?: number | null; opening_hours?: string | null;
+  latitude: number; longitude: number; address?: string | null; google_place_id?: string | null;
+  verification_status: string; confidence_score?: number | null; opening_hours?: string | null;
+  audit_verdict?: string | null; planner_eligible?: boolean | number | null;
+  navigation_eligible?: boolean | number | null;
+  access_level?: string | null; is_active?: boolean | number | null;
   operator: unknown; connectors: ConnectorLike[];
 }
 export interface AmenityRow {
@@ -223,12 +226,16 @@ export async function planTrip(
   let candidates: Candidate[] = [];
   for (const station of stations) {
     if (station.verification_status === "temporarily_unavailable") continue;
-    if (!input.includeUnverified &&
+    if (!canPlanWithStation(station)) continue;
+    if (!input.includeUnverified && station.audit_verdict == null &&
         (station.verification_status === "listed" || station.verification_status === "unknown_or_stale"))
       continue;
     if (station.latitude < latMin - padLat || station.latitude > latMax + padLat ||
         station.longitude < lonMin - padLon || station.longitude > lonMax + padLon) continue;
-    const best = bestConnector(station.connectors, vehicle, input.preferFastDc);
+    const connectorCandidates = station.audit_verdict
+      ? station.connectors.filter((connector) => connector.power_semantics === "per_connector")
+      : station.connectors;
+    const best = bestConnector(connectorCandidates, vehicle, input.preferFastDc);
     if (!best) continue;
     // Point-to-segment projection in local km coords (vertex-only projection
     // overstates detours by up to half the vertex spacing on long routes).

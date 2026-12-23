@@ -38,10 +38,27 @@ const LABELS: Record<
   },
 };
 
-export function VerificationBadge({ status, confidenceScore }: { status: string; confidenceScore?: number | null }) {
-  // Downgrade a "verified" claim that lacks high-confidence evidence.
-  const downgraded = confidenceScore !== undefined && LABELS[status]?.style === "verified" && !isHighConfidenceVerified(status, confidenceScore);
-  const cfg = downgraded ? { label: "Listed · verification pending", style: "muted" as const } : LABELS[status] || {
+const AUDIT_LABELS: Record<string, { label: string; style: "verified" | "accent" | "warning" | "muted" }> = {
+  confirmed_operational: { label: "Confirmed Operational", style: "verified" },
+  confirmed_location_only: { label: "Location Confirmed · Status Unknown", style: "accent" },
+  plausible_listed: { label: "Listed · Not Independently Confirmed", style: "muted" },
+  contradicted_field: { label: "Data Contradicted · Do Not Rely", style: "warning" },
+  not_found: { label: "Not Found in Public Evidence", style: "muted" },
+  pending: { label: "Audit Pending · Do Not Rely", style: "warning" },
+};
+
+export function VerificationBadge({
+  status, confidenceScore, auditVerdict,
+}: {
+  status: string;
+  confidenceScore?: number | null;
+  auditVerdict?: string | null;
+}) {
+  // An audit verdict always overrides the legacy verification_status.
+  const auditCfg = auditVerdict ? (AUDIT_LABELS[auditVerdict] || { label: "Audit status unknown · do not rely", style: "warning" as const }) : undefined;
+  const downgraded = !auditCfg && confidenceScore !== undefined &&
+    LABELS[status]?.style === "verified" && !isHighConfidenceVerified(status, confidenceScore);
+  const cfg = auditCfg || (downgraded ? { label: "Listed · verification pending", style: "muted" as const } : LABELS[status]) || {
     label: status.replace(/_/g, " "),
     style: "muted" as const,
   };
@@ -55,8 +72,12 @@ export function VerificationBadge({ status, confidenceScore }: { status: string;
       ? "cw-pill cw-pill-warning"
       : "cw-pill";
 
-  const Icon =
-    status === "live_availability_confirmed"
+  const Icon = auditVerdict === "confirmed_operational" ? CheckCircle2
+    : auditVerdict === "confirmed_location_only" ? MapPin
+    : auditVerdict === "contradicted_field" ? AlertTriangle
+    : auditVerdict === "pending" ? Clock
+    : auditVerdict === "plausible_listed" || auditVerdict === "not_found" ? HelpCircle
+    : status === "live_availability_confirmed"
       ? Radio
       : status === "operational_status_verified"
       ? CheckCircle2
@@ -69,7 +90,7 @@ export function VerificationBadge({ status, confidenceScore }: { status: string;
       : HelpCircle;
 
   return (
-    <span className={cls} title={`Verification status: ${cfg.label}`}>
+    <span className={cls} title={auditVerdict ? `Audit verdict: ${cfg.label}` : `Verification status: ${cfg.label}`}>
       <Icon size={12} aria-hidden="true" />
       <span>{cfg.label}</span>
     </span>

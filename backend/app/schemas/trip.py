@@ -50,7 +50,11 @@ class TripStopOut(BaseModel):
     rated_power_kw: float
     effective_power_kw: float
     verification_status: str
-    verification_percent: int = 30
+    audit_verdict: str | None = None
+    planner_eligible: bool = False
+    trust_note: str | None = None
+    confidence_score: float | None = None
+    verification_percent: int | None = None
     is_verified: bool = False
     is_open_24_hours: bool = False
     availability_status: str
@@ -61,7 +65,7 @@ class TripStopOut(BaseModel):
     energy_added_kwh: float
     estimated_charge_minutes: int
     selection_reason: str
-    navigation_url: str
+    navigation_url: str | None = None
     operator: OperatorOut | None = None
     nearby_amenities: list[AmenityOut] = Field(default_factory=list)
     alternatives: list[dict[str, Any]] = Field(default_factory=list)

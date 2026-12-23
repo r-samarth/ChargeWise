@@ -43,12 +43,14 @@ export function StationDetailsPage() {
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <VerificationBadge status={station.verification_status} confidenceScore={station.confidence_score} />
-            <VerificationPercentBadge confidenceScore={station.confidence_score} />
+            <VerificationBadge status={station.verification_status} confidenceScore={station.confidence_score} auditVerdict={station.audit_verdict} />
+            {station.audit_verdict == null && <VerificationPercentBadge confidenceScore={station.confidence_score} />}
             <OpeningHoursBadge openingHours={station.opening_hours} />
-            <span className="cw-pill cw-pill-accent cw-num">
-              Confidence {Math.round(station.confidence_score * 100)}% · {station.source_records_count} source record(s)
-            </span>
+            {station.audit_verdict == null && station.confidence_score != null && (
+              <span className="cw-pill cw-pill-accent cw-num">
+                Confidence {Math.round(station.confidence_score * 100)}% · {station.source_records_count} source record(s)
+              </span>
+            )}
             {station.is_stale && (
               <span className="cw-pill cw-pill-warning">Data refresh recommended</span>
             )}
@@ -103,7 +105,13 @@ export function StationDetailsPage() {
                       {c.connector_type} ({c.current_type}) · {c.connector_count} port(s)
                     </p>
                     <p className="text-[13px] text-[#475569] cw-num">
-                      Rated Power: {c.power_kw ? `${c.power_kw} kW` : "Information unavailable"} · Operational:{" "}
+                      Rated Power: {station.audit_verdict != null
+                        ? c.power_semantics === "per_connector" && c.power_kw
+                          ? `${c.power_kw} kW per connector`
+                          : c.power_semantics === "aggregate" && c.power_kw
+                            ? `Aggregate ${c.power_kw} kW; per-connector power unknown`
+                            : "Per-connector power unverified"
+                        : c.power_kw ? `${c.power_kw} kW` : "Information unavailable"} · Operational:{" "}
                       {c.operational_status}
                     </p>
                   </div>

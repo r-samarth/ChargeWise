@@ -300,8 +300,8 @@ onChange={(e) => setQ(e.target.value)}
             >
               <div className="space-y-2.5">
                 <div className="flex flex-wrap gap-1.5">
-                  <VerificationBadge status={s.verification_status} confidenceScore={s.confidence_score} />
-                  <VerificationPercentBadge confidenceScore={s.confidence_score} />
+                  <VerificationBadge status={s.verification_status} confidenceScore={s.confidence_score} auditVerdict={s.audit_verdict} />
+                  {s.audit_verdict == null && <VerificationPercentBadge confidenceScore={s.confidence_score} />}
                   <OpeningHoursBadge openingHours={s.opening_hours} />
                   <AvailabilityBadge
                     status={s.connectors[0]?.availability_status || "unknown"}
@@ -312,11 +312,18 @@ onChange={(e) => setQ(e.target.value)}
                   {s.operator?.name || "Independent"} · {s.city}, {s.district}, {s.state}
                 </p>
                 <p className="text-[13px] text-[#64748B] line-clamp-2 leading-relaxed">{s.address}</p>
+                {s.trust_note && <p className="text-[12px] text-[#64748B] leading-relaxed">{s.trust_note}</p>}
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {s.connectors.map((c) => (
                     <span key={c.id} className="cw-pill cw-pill-accent cw-num">
                       {c.connector_type}{" "}
-                      {c.power_kw ? `· ${c.power_kw} kW` : "· Power unknown"}
+                      {s.audit_verdict != null
+                        ? c.power_semantics === "per_connector" && c.power_kw
+                          ? `· ${c.power_kw} kW/connector`
+                          : c.power_semantics === "aggregate" && c.power_kw
+                            ? `· aggregate ${c.power_kw} kW`
+                            : "· per-gun power unknown"
+                        : c.power_kw ? `· ${c.power_kw} kW` : "· Power unknown"}
                     </span>
                   ))}
                 </div>
