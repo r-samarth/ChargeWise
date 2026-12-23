@@ -137,7 +137,13 @@ class StationRepository:
             self.db.scalars(
                 select(ChargingStation)
                 .options(selectinload(ChargingStation.operator), selectinload(ChargingStation.connectors))
-                .where(ChargingStation.is_active.is_(True))
+                .where(
+                    ChargingStation.is_active.is_(True),
+                    ChargingStation.audit_verdict == "confirmed_operational",
+                    ChargingStation.planner_eligible.is_(True),
+                    ChargingStation.navigation_eligible.is_(True),
+                    ChargingStation.access_level == "public",
+                )
             ).unique()
         )
 
