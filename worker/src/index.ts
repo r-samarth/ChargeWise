@@ -181,7 +181,7 @@ function stationOut(s: Row, operator: Row | null, connectors: Row[], distanceKm?
     is_active: !!s.is_active,
     connectors: connectors.map(connectorOut),
     distance_km: distanceKm !== undefined ? round(distanceKm, 3) : null,
-    navigation_url: canNavigateToStation(s) ? navUrl(s.latitude, s.longitude) : null,
+    navigation_url: canNavigateToStation(s) ? navUrl(s.latitude, s.longitude, s.name, s.address, s.google_place_id) : null,
     trust_note: stationTrustNote(s),
   };
 }
@@ -725,7 +725,7 @@ function tripStopOut(stop: Row, station: Row | null, operator: Row | null,
     estimated_charge_minutes: stop.estimated_charge_minutes,
     selection_reason: stop.selection_reason,
     navigation_url: station && canNavigateToStation(station)
-      ? navUrl(station.latitude, station.longitude) : null,
+      ? navUrl(station.latitude, station.longitude, station.name, station.address, station.google_place_id) : null,
     trust_note: station ? stationTrustNote(station) : "Station record is unavailable.",
     operator: operatorOut(operator),
     nearby_amenities: amenities.map((a) => amenityOut(a)),
@@ -930,7 +930,7 @@ async function planTripRoute(req: Request, env: Env, user: Row): Promise<Respons
       energy_added_kwh: s.energyAddedKwh, estimated_charge_minutes: s.chargeMinutes,
       selection_reason: s.reason,
       navigation_url: canNavigateToStation(s.station)
-        ? navUrl(s.station.latitude, s.station.longitude) : null,
+        ? navUrl(s.station.latitude, s.station.longitude, s.station.name, s.station.address, s.station.google_place_id) : null,
       trust_note: stationTrustNote(s.station),
       operator: s.station.operator,
       nearby_amenities: s.nearbyAmenities.map((a) => amenityOut(a as Row)),
