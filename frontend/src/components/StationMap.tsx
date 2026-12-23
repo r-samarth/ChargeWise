@@ -170,7 +170,7 @@ export function StationMap({
                   <p className="text-[#45474D] m-0">
                     {s.operator?.name || "Independent"} · {s.city}, {s.state}
                   </p>
-                  <div className="flex flex-wrap gap-1"><VerificationBadge status={s.verification_status} confidenceScore={s.confidence_score} auditVerdict={s.audit_verdict} /><VerificationPercentBadge confidenceScore={s.confidence_score} /><OpeningHoursBadge openingHours={s.opening_hours} /></div>
+                  <div className="flex flex-wrap gap-1"><VerificationBadge status={s.verification_status} confidenceScore={s.confidence_score} auditVerdict={s.audit_verdict} />{s.audit_verdict == null && <VerificationPercentBadge confidenceScore={s.confidence_score} />}<OpeningHoursBadge openingHours={s.opening_hours} /></div>
                   {s.trust_note && <p className="text-[11px] text-[#64748B] m-0">{s.trust_note}</p>}
                   <div className="pt-[4px]">
                     <Link
