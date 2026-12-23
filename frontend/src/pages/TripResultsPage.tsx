@@ -215,7 +215,7 @@ export function TripResultsPage() {
         </div>
       </div>
 
-      {trip.stops.some((s) => isLowVerification(s.verification_status, s.confidence_score)) && (
+      {trip.stops.some((s) => isLowVerification(s.verification_status, s.confidence_score, s.audit_verdict)) && (
         <StatusAlert title="Some stops are low-verification" message="Stops marked low-verification are listed but not strongly corroborated. Check the operator app or call ahead, and keep a backup stop in mind." variant="error" />
       )}
       {/* Charging Stops Breakdown */}
@@ -237,7 +237,7 @@ export function TripResultsPage() {
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="cw-pill cw-pill-accent cw-num">Stop #{stop.stop_order}</span>
-                    <VerificationBadge status={stop.verification_status} confidenceScore={stop.confidence_score} />
+                    <VerificationBadge status={stop.verification_status} confidenceScore={stop.confidence_score} auditVerdict={stop.audit_verdict} />
                     <VerificationPercentBadge confidenceScore={stop.confidence_score} />
                     {stop.opening_hours !== undefined && <OpeningHoursBadge openingHours={stop.opening_hours} />}
                     <AvailabilityBadge status={stop.availability_status} />
@@ -248,6 +248,7 @@ export function TripResultsPage() {
                   <p className="text-[13px] font-medium text-[#475569] cw-num">
                     {stop.city}, {stop.district} · {stop.distance_from_origin_km} km from origin ({stop.detour_km} km detour)
                   </p>
+                  {stop.trust_note && <p className="text-[12px] text-[#64748B] leading-relaxed">{stop.trust_note}</p>}
                 </div>
 
                 <div className="flex flex-wrap gap-2 shrink-0">
@@ -259,15 +260,17 @@ export function TripResultsPage() {
                       Station Details
                     </Link>
                   )}
-                  <a
-                    href={stop.navigation_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="cw-btn-primary !py-1.5 !px-3.5"
-                  >
-                    <Navigation size={14} aria-hidden="true" />
-                    <span>Navigate</span>
-                  </a>
+                  {stop.navigation_url && (
+                    <a
+                      href={stop.navigation_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="cw-btn-primary !py-1.5 !px-3.5"
+                    >
+                      <Navigation size={14} aria-hidden="true" />
+                      <span>Navigate</span>
+                    </a>
+                  )}
                 </div>
               </div>
 
