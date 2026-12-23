@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   bestConnector, canNavigateToStation, canPlanWithStation, chargingMinutes,
-  dedupeDecision, haversineKm, legEnergyKwh, normalizeOperatorName,
+  dedupeDecision, haversineKm, legEnergyKwh, navUrl, normalizeOperatorName,
   sequenceRatio, stationIsVerified, stationTrustNote,
 } from "../src/lib.ts";
 
@@ -136,4 +136,11 @@ test("legacy D1 station records keep pre-audit behavior", () => {
   assert.equal(canPlanWithStation(legacy), true);
   assert.equal(canNavigateToStation(legacy), true);
   assert.equal(stationIsVerified(legacy), true);
+});
+
+
+test("station navigation prefers named address and Google Place ID", () => {
+  const url = new URL(navUrl(12.3, 76.6, "Zeon Charging", "Mysuru Ring Road", "ChIJ-test"));
+  assert.equal(url.searchParams.get("destination"), "Zeon Charging, Mysuru Ring Road");
+  assert.equal(url.searchParams.get("destination_place_id"), "ChIJ-test");
 });
