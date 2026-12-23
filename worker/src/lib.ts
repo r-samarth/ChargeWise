@@ -351,7 +351,7 @@ export function canPlanWithStation(station: AuditedStationTrust): boolean {
 export function canNavigateToStation(station: AuditedStationTrust): boolean {
   if (!hasStationAudit(station)) return true;
   return flagIsOn(station.navigation_eligible) &&
-    !["contradicted_field", "not_found", "pending"].includes(station.audit_verdict ?? "") &&
+    ["confirmed_operational", "confirmed_location_only"].includes(station.audit_verdict ?? "") &&
     !["private", "restricted"].includes(station.access_level ?? "unknown") &&
     flagIsOn(station.is_active, true);
 }
