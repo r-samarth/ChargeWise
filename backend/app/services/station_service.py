@@ -187,8 +187,12 @@ def serialize_station(station: ChargingStation, distance_km: float | None = None
         audit_verdict=station.audit_verdict,
         audit_tier=station.audit_tier,
         access_level=station.access_level,
-        planner_eligible=_station_planner_eligible(station),
-        navigation_eligible=_station_navigation_eligible(station),
+        planner_eligible=(
+            _station_planner_eligible(station) if station.audit_verdict is not None else None
+        ),
+        navigation_eligible=(
+            _station_navigation_eligible(station) if station.audit_verdict is not None else None
+        ),
         canonical_station_id=station.canonical_station_id,
         google_place_id=station.google_place_id,
         is_open_24_hours=_is_open_24_hours(station.opening_hours),
