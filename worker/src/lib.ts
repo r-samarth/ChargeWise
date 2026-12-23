@@ -16,8 +16,15 @@ export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: numb
   return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-export const navUrl = (lat: number, lon: number): string =>
-  `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lon.toFixed(6)}`;
+export const navUrl = (
+  lat: number, lon: number, name?: string | null, address?: string | null, placeId?: string | null,
+): string => {
+  const destination = [name, address].map((v) => (v ?? "").trim()).filter(Boolean).join(", ") ||
+    `${lat.toFixed(6)},${lon.toFixed(6)}`;
+  const params = new URLSearchParams({ api: "1", destination });
+  if (placeId?.trim()) params.set("destination_place_id", placeId.trim());
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+};
 
 export function trustNote(status: string): string {
   switch (status) {
