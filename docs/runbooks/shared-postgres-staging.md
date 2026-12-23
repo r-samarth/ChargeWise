@@ -168,6 +168,6 @@ station IDs.
    Do not merge or deploy this staging dataset into production without explicit
    approval.
 
-Current staging has the trust schema and prepared audit batch but no station
-rows or imported audit entries. New rows default to pending and fail closed in
+Current staging has the trust schema, 158 imported operator rows and a prepared
+audit batch, but no station rows or imported audit entries. New rows default to pending and fail closed in
 the planner/navigation gates.
