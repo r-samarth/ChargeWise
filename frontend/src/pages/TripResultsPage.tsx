@@ -238,7 +238,7 @@ export function TripResultsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="cw-pill cw-pill-accent cw-num">Stop #{stop.stop_order}</span>
                     <VerificationBadge status={stop.verification_status} confidenceScore={stop.confidence_score} auditVerdict={stop.audit_verdict} />
-                    <VerificationPercentBadge confidenceScore={stop.confidence_score} />
+                    {stop.audit_verdict == null && <VerificationPercentBadge confidenceScore={stop.confidence_score} />}
                     {stop.opening_hours !== undefined && <OpeningHoursBadge openingHours={stop.opening_hours} />}
                     <AvailabilityBadge status={stop.availability_status} />
                   </div>
