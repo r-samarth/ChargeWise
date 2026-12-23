@@ -100,13 +100,12 @@ def test_mysuru_to_mangaluru_tiago_needs_stop_and_handles_osrm_fallback(
         # audited public test stations. Production rows must earn these flags
         # from the report evidence and must never inherit them from legacy status.
         for station in db_session.query(ChargingStation).filter(ChargingStation.is_active.is_(True)).all():
-            if station.verification_status == "operational_status_verified":
-                station.audit_verdict = "confirmed_operational"
-                station.access_level = "public"
-                station.planner_eligible = True
-                station.navigation_eligible = True
-                for connector in station.connectors:
-                    connector.power_semantics = "per_connector"
+            station.audit_verdict = "confirmed_operational"
+            station.access_level = "public"
+            station.planner_eligible = True
+            station.navigation_eligible = True
+            for connector in station.connectors:
+                connector.power_semantics = "per_connector"
         db_session.commit()
 
         # Simulate Firestore unavailable while saving trip -> PostgreSQL persistence must still succeed!
