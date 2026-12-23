@@ -91,7 +91,7 @@ def _station_navigation_eligible(station: ChargingStation) -> bool:
     return bool(
         station.navigation_eligible
         and audit_verdict in {"confirmed_operational", "confirmed_location_only"}
-        and station.access_level not in {"private", "restricted"}
+        and station.access_level == "public"
         and station.is_active
     )
 
