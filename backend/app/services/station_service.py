@@ -176,8 +176,12 @@ def serialize_station(station: ChargingStation, distance_km: float | None = None
         source=station.source,
         source_id=station.source_id,
         verification_status=station.verification_status,
-        confidence_score=_station_verification_percent(station) / 100.0,
-        verification_percent=_station_verification_percent(station),
+        confidence_score=(
+            _station_verification_percent(station) / 100.0 if station.audit_verdict is None else None
+        ),
+        verification_percent=(
+            _station_verification_percent(station) if station.audit_verdict is None else None
+        ),
         is_verified=_station_is_verified(station),
         is_location_verified=(
             station.audit_verdict == "confirmed_location_only"
