@@ -95,14 +95,16 @@ export function TripRouteMap({
                 <p className="m-0 text-[#45474D]">
                   Arrive {stop.arrival_soc_pct}% → Charge {stop.estimated_charge_minutes} min → Depart {stop.departure_soc_pct}%
                 </p>
-                <a
-                  href={stop.navigation_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline text-[#121317]"
-                >
-                  Navigate with Google Maps
-                </a>
+                {stop.navigation_url && (
+                  <a
+                    href={stop.navigation_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline text-[#121317]"
+                  >
+                    Navigate with Google Maps
+                  </a>
+                )}
               </div>
             </Popup>
           </Marker>
