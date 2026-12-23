@@ -153,3 +153,75 @@ The Supabase security advisor currently reports:
 These findings are specific to the isolated development project, not the
 existing production database. Re-run Supabase security/performance advisors
 after role provisioning and before any production cutover.
+
+
+## Station verification, evidence and duplicate controls
+
+The station trust model is deliberately fail-closed in the shared PostgreSQL
+environment. New/imported stations default to `audit_verdict='pending'`,
+`access_level='unknown'`, and both `planner_eligible` and
+`navigation_eligible` false. A legacy `verification_status` value alone
+cannot override a completed audit verdict.
+
+Allowed audit verdicts:
+
+- `confirmed_operational`: operator/official/recent check-in evidence supports
+  that the charger works. This is the only verdict eligible for trip planning,
+  and only when public access, per-connector power semantics, and explicit
+  planner/navigation gates also pass.
+- `confirmed_location_only`: site/host location is independently supported;
+  working status is not established. It is not a verified-operational badge
+  and cannot be a planner stop.
+- `plausible_listed`: registry or aggregator echo only; not independent
+  confirmation.
+- `contradicted_field`: at least one material station field is contradicted.
+- `not_found`: no site-specific public evidence was found. This is not proof
+  the station does not exist.
+- `pending`: no audit result has been safely mapped to the station.
+
+Evidence is stored per source and per corrected field. Audit import rows retain
+the report reference, original station name/operator/city/state/pin/power,
+corrected values, unresolved notes, evidence URLs, match method and match
+score. Ambiguous matches remain in review; no guessed correction is applied.
+
+Duplicate handling is soft-delete/canonicalization only. A duplicate group
+keeps its members and evidence, records the canonical station, and marks
+resolved duplicate records inactive with a retirement reason. Do not physically
+delete station records or rewrite trip history as part of deduplication.
+
+Connector `power_kw` must mean the maximum power available to one connector
+(gun), not the sum across all guns. The new `power_semantics` field is
+`per_connector`, `aggregate`, or `unknown`; audited route planning rejects
+aggregate/unknown power. Car route stops still require CCS2 or CHAdeMO at
+20 kW or more.
+
+### ChargePakka audit baseline (23 Dec 2026)
+
+The uploaded report audited 27,289 active D1 records. A read-only count of the
+current D1 database returned 29,682 total rows: 27,289 active and 2,393
+inactive. The active count matches the report universe. The report summary is
+1,000 confirmed operational, 4,877 confirmed location only, 5,690 plausible,
+2,592 contradicted, and 13,130 not found. Its Appendix A and Appendix B contain
+station-level entries for contradicted and not-found records; the report refers
+to separate `evidence/master.json`, `master.csv`, and corrected JSON/CSV
+artifacts for the complete per-station evidence data. Those separate artifacts
+were not included in the uploaded PDF.
+
+The shared Supabase database currently contains the trust schema but no station
+rows. The production D1 database has only been queried read-only. Importing the
+public station baseline into staging and matching audit rows is a separate,
+reconciled migration step; it must preserve source IDs, validate all matches,
+and never update production D1. Do not mark the report's aggregate 1,000 /
+4,877 / 5,690 counts onto arbitrary station rows.
+
+### Navigation and planner policy
+
+The Worker and FastAPI staging planner require an audited, public,
+confirmed-operational station with explicit planner and navigation eligibility.
+Audited stations also require per-connector power evidence before being used as
+car charging stops. Confirmed-location-only stations may expose navigation
+only when their explicit navigation gate is true, but they are never route
+charging stops. Contradicted, not-found, pending, private, restricted, and
+unknown-access stations are blocked from navigation and/or planning as
+appropriate. Legacy D1 records without audit columns retain the pre-cutover
+behavior until a separately approved production migration.
