@@ -116,6 +116,14 @@ def plan_charging_stops(
     scale = (total_distance_km / poly_km) if poly_km > 0.1 else 1.0
 
     for st, amens in candidate_stations:
+        if getattr(st, "audit_verdict", None) is not None and (
+            st.audit_verdict != "confirmed_operational"
+            or not st.planner_eligible
+            or not st.navigation_eligible
+            or st.access_level != "public"
+        ):
+            skipped_unverified += 1
+            continue
         dist_off_km, along_poly_km = point_to_polyline_min_distance_km(
             st.latitude, st.longitude, route_coords
         )
