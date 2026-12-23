@@ -109,6 +109,7 @@ test("audit verdicts fail closed for planning and navigation", () => {
 
   const plausible = { ...locationOnly, audit_verdict: "plausible_listed" };
   assert.equal(canNavigateToStation(plausible), false);
+  assert.equal(canNavigateToStation({ ...locationOnly, access_level: "unknown" }), false);
 
   const operational = {
     ...locationOnly, audit_verdict: "confirmed_operational",
