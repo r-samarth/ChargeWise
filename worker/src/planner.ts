@@ -227,7 +227,7 @@ export async function planTrip(
   for (const station of stations) {
     if (station.verification_status === "temporarily_unavailable") continue;
     if (!canPlanWithStation(station)) continue;
-    if (!input.includeUnverified &&
+    if (!input.includeUnverified && station.audit_verdict == null &&
         (station.verification_status === "listed" || station.verification_status === "unknown_or_stale"))
       continue;
     if (station.latitude < latMin - padLat || station.latitude > latMax + padLat ||
