@@ -312,6 +312,82 @@ export function verificationPercent(
 }
 export const isVerifiedStatus = (status: string): boolean => VERIFIED_STATUSES.has(status);
 
+export interface AuditedStationTrust {
+  audit_verdict?: string | null;
+  planner_eligible?: boolean | number | null;
+  navigation_eligible?: boolean | number | null;
+  access_level?: string | null;
+  is_active?: boolean | number | null;
+  verification_status?: string;
+  confidence_score?: number | null;
+}
+
+const flagIsOn = (value: unknown, fallback = false): boolean =>
+  value === true || value === 1 || value === "1" || (value == null && fallback);
+
+const hasStationAudit = (station: AuditedStationTrust): boolean =>
+  typeof station.audit_verdict === "string" && station.audit_verdict.length > 0;
+
+// Legacy D1 rows have no audit_verdict and retain their existing behavior.
+// Once a station is covered by the new audit, planning fails closed unless
+// the audit confirms operation, public access and an explicit planner gate.
+export function canPlanWithStation(station: AuditedStationTrust): boolean {
+  if (!hasStationAudit(station)) return true;
+  return station.audit_verdict === "confirmed_operational" &&
+    flagIsOn(station.planner_eligible) &&
+    (station.access_level ?? "unknown") === "public" &&
+    flagIsOn(station.is_active, true);
+}
+
+export function canNavigateToStation(station: AuditedStationTrust): boolean {
+  if (!hasStationAudit(station)) return true;
+  return flagIsOn(station.navigation_eligible) &&
+    !["contradicted_field", "not_found", "pending"].includes(station.audit_verdict ?? "") &&
+    !["private", "restricted"].includes(station.access_level ?? "unknown") &&
+    flagIsOn(station.is_active, true);
+}
+
+export function stationIsVerified(
+  station: AuditedStationTrust,
+): boolean {
+  if (!hasStationAudit(station)) return isVerifiedStatus(station.verification_status ?? "");
+  return station.audit_verdict === "confirmed_operational";
+}
+
+export function stationVerificationPercent(
+  station: AuditedStationTrust,
+): number {
+  if (!hasStationAudit(station)) {
+    return verificationPercent(station.verification_status ?? "unknown_or_stale", station.confidence_score);
+  }
+  const base = verificationPercent(station.verification_status ?? "unknown_or_stale", station.confidence_score);
+  switch (station.audit_verdict) {
+    case "confirmed_operational": return Math.min(base, 95);
+    case "confirmed_location_only": return Math.min(base, 70);
+    case "plausible_listed": return Math.min(base, 45);
+    default: return 0;
+  }
+}
+
+export function stationTrustNote(station: AuditedStationTrust): string {
+  if (!hasStationAudit(station)) return trustNote(station.verification_status ?? "unknown_or_stale");
+  switch (station.audit_verdict) {
+    case "confirmed_operational":
+      return "Operational status confirmed by operator, official or recent check-in evidence. Live connector occupancy can still change; check the operator app.";
+    case "confirmed_location_only":
+      return "The charger or host location is independently confirmed, but working status is unproven. Check with the operator before relying on it.";
+    case "plausible_listed":
+      return "Listed by a registry or aggregator only; this station has not been independently confirmed.";
+    case "contradicted_field":
+      return "The audit found one or more material fields contradicted. Do not use this record for trip planning or navigation until corrected.";
+    case "not_found":
+      return "No site-specific public evidence was found. This does not prove the station does not exist; verify before relying on it.";
+    default:
+      return "Station audit is pending. This record is not eligible for trip planning until verified.";
+  }
+}
+
+
 /** True ONLY when opening_hours explicitly says round-the-clock. Never infer
  * 24h from operator, verification status, or a late closing time. */
 export function isOpen24Hours(openingHours: string | null | undefined): boolean {
