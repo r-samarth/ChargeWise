@@ -226,3 +226,13 @@ charging stops. Contradicted, not-found, pending, private, restricted, and
 unknown-access stations are blocked from navigation and/or planning as
 appropriate. Legacy D1 records without audit columns retain the pre-cutover
 behavior until a separately approved production migration.
+
+
+### PostgreSQL runtime membership note
+
+PostgreSQL 16+ records role membership inheritance separately from the role's
+`INHERIT` attribute. The Worker login role is explicitly granted
+`chargewise_runtime WITH INHERIT TRUE`; this is verified against
+`pg_auth_members.inherit_option` and `has_table_privilege`. The Render login
+role also inherits the runtime role. Keep this migration when rebuilding the
+staging project.
