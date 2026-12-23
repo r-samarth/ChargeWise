@@ -62,8 +62,8 @@ def test_interstate_bengaluru_to_chennai_trip_plan(client, db_session, cleanup_t
     cleanup_test_users.append(uid)
     tok = make_token(uid, "si@chargewise.in")
 
-    # Test-only fixture: seed stations are explicitly marked as public,
-    # operational and power-verified so this route test exercises the planner.
+    # Test-only fixture: this synthetic database is marked trusted solely to
+    # exercise route algorithms. Never copy these flags into production data.
     for station in db_session.query(ChargingStation).filter(ChargingStation.is_active.is_(True)).all():
         station.audit_verdict = "confirmed_operational"
         station.access_level = "public"
