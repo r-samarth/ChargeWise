@@ -207,8 +207,9 @@ to separate `evidence/master.json`, `master.csv`, and corrected JSON/CSV
 artifacts for the complete per-station evidence data. Those separate artifacts
 were not included in the uploaded PDF.
 
-The shared Supabase database currently contains the trust schema but no station
-rows. The production D1 database has only been queried read-only. Importing the
+The shared Supabase database currently contains the trust schema and 158 operator
+rows copied from production D1; station, connector and audit-import rows are not
+loaded yet. The production D1 database has only been queried read-only. Importing the
 public station baseline into staging and matching audit rows is a separate,
 reconciled migration step; it must preserve source IDs, validate all matches,
 and never update production D1. Do not mark the report's aggregate 1,000 /
