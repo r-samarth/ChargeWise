@@ -140,3 +140,31 @@ test("stop economics helpers", () => {
   assert.ok(tinyTopUpPenaltyMin(60, 70) > 40); // +10% splash
   assert.ok(tinyTopUpPenaltyMin(70, 70) >= 200); // zero-charge stop
 });
+
+
+test("audited planner excludes unverified, private and aggregate-power stations", async () => {
+  const o = [28.6139, 77.2090], d = [26.9124, 75.7873];
+  const mid = [(o[0] + d[0]) / 2, (o[1] + d[1]) / 2];
+  const mk = (id, auditVerdict, access, plannerEligible, navEligible, powerSemantics) => ({
+    id, name: id, city: "X", district: "X", state: "X",
+    latitude: mid[0], longitude: mid[1],
+    verification_status: "operational_status_verified",
+    confidence_score: 0.99, opening_hours: null, operator: null,
+    audit_verdict: auditVerdict, access_level: access,
+    planner_eligible: plannerEligible, navigation_eligible: navEligible,
+    is_active: true,
+    connectors: [{
+      id: id + "c", connector_type: "CCS2", current_type: "DC",
+      power_kw: 120, power_semantics: powerSemantics,
+      operational_status: "operational", availability_status: "unknown",
+    }],
+  });
+  const p = await plan(o, d, 80, [
+    mk("not-found", "not_found", "public", false, false, "per_connector"),
+    mk("private", "confirmed_operational", "private", true, true, "per_connector"),
+    mk("aggregate-power", "confirmed_operational", "public", true, true, "aggregate"),
+    mk("trusted", "confirmed_operational", "public", true, true, "per_connector"),
+  ], { includeUnverified: true });
+  assert.equal(p.feasible, true);
+  assert.equal(p.stops[0].station.id, "trusted");
+});
