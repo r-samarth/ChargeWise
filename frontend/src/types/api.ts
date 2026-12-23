@@ -88,6 +88,7 @@ export interface Connector {
   operational_status: string;
   availability_status: string;
   availability_updated_at: string | null;
+  power_semantics?: "per_connector" | "aggregate" | "unknown" | string;
 }
 
 export interface Amenity {
@@ -128,6 +129,14 @@ export interface Station {
   source_id: string;
   verification_status: string;
   confidence_score: number;
+  audit_verdict?: "confirmed_operational" | "confirmed_location_only" | "plausible_listed" | "contradicted_field" | "not_found" | "pending" | null;
+  audit_tier?: number | null;
+  access_level?: "public" | "private" | "restricted" | "unknown" | string;
+  planner_eligible?: boolean | null;
+  navigation_eligible?: boolean | null;
+  is_location_verified?: boolean;
+  canonical_station_id?: string | null;
+  google_place_id?: string | null;
   last_verified_at: string | null;
   data_updated_at: string | null;
   is_active: boolean;
@@ -167,6 +176,9 @@ export interface TripStop {
   rated_power_kw: number;
   effective_power_kw: number;
   verification_status: string;
+  audit_verdict?: string | null;
+  planner_eligible?: boolean | null;
+  trust_note?: string | null;
   confidence_score?: number | null;
   opening_hours?: string | null;
   state?: string | null;
@@ -178,7 +190,7 @@ export interface TripStop {
   energy_added_kwh: number;
   estimated_charge_minutes: number;
   selection_reason: string;
-  navigation_url: string;
+  navigation_url: string | null;
   operator: Operator | null;
   nearby_amenities: Amenity[];
   alternatives: Array<{
