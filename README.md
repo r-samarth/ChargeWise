@@ -5,7 +5,7 @@
 [![Production](https://img.shields.io/badge/production-live-16a34a)](https://chargewise.samarth-r.dev)
 [![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-2563eb)](frontend/)
 [![API](https://img.shields.io/badge/API-Cloudflare%20Workers-f38020)](worker/)
-[![License](https://img.shields.io/badge/license-not%20yet%20specified-lightgrey)](#licensing)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 - **Production:** https://chargewise.samarth-r.dev
 - **Repository:** https://github.com/r-samarth/ChargeWise
@@ -18,6 +18,18 @@ ChargeWise helps EV drivers discover charging locations, inspect station and con
 
 > **Data integrity rule:** a station being listed or active in our database does not prove that a charger is currently operational or available. “Active listing”, “verified”, “operational”, and “live available” are distinct states.
 
+## Who this is for and why it matters
+
+India's EV charging data is fragmented across operators and often stale: wrong pins, dead chargers listed as working, no single open source of truth. ChargePakka (this repository, ChargeWise) is an open-source attempt to build that layer in public — a trust-aware station dataset plus a trip planner designed around honest data rather than inflated counts.
+
+- **EV drivers in India** use the live app to discover chargers and plan journeys with charging stops.
+- **Developers and researchers** can reuse the open codebase and data-curation approach for EV infrastructure tooling.
+- In December 2026 every listed station record was individually web-verified; unverifiable records were removed from the claimed dataset, leaving **14,159 cleaned records with a 5,877-record trusted core** across 36 states/UTs. Listed records are never presented as proven working chargers.
+
+## Maintainer
+
+Primary maintainer: [Samarth R](https://github.com/r-samarth) — product, system design and data curation. Issues and pull requests are welcome; please read the documentation index and `AGENTS.md` before contributing.
+
 ## Product capabilities
 
 - Public charging-station discovery, filtering, station details, operator information, and nearby amenity lookup.
@@ -25,7 +37,7 @@ ChargeWise helps EV drivers discover charging locations, inspect station and con
 - Authenticated user profiles, EV/vehicle profiles, saved journeys, trip history, and notifications.
 - EV trip planning using vehicle energy assumptions, connector compatibility, route geometry, elevation inputs when available, and charging-stop selection.
 - Admin workflows for station/operator curation, verification, imports, duplicate review, data quality, and audit history.
-- Pan-India interactive station preview backed by a versioned static snapshot. The snapshot includes **29,684 database records: 27,291 active and 2,393 inactive records** in the 19 Dec 2026 export. This is a data snapshot, not a live availability feed.
+- Pan-India interactive station preview backed by a versioned static snapshot. The cleaned claimed dataset is **14,159 records (5,877 trusted core)** after station-by-station web verification in December 2026. This is a data snapshot, not a live availability feed.
 
 ## Architecture at a glance
 
@@ -165,4 +177,4 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/r-sama
 
 ## Licensing
 
-No repository-wide open-source license is currently declared. Do not assume that the source code, datasets, branding, or compiled assets are licensed for unrestricted reuse. Individual upstream datasets and map tiles retain their own terms; see [data sources and licensing](docs/data-sources.md).
+This project is licensed under the [MIT License](LICENSE). Individual upstream datasets and map tiles retain their own terms; see [data sources and licensing](docs/data-sources.md).
